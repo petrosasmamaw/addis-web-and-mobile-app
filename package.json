@@ -1,0 +1,14 @@
+{
+  "name": "electro-market",
+  "private": true,
+  "scripts": {
+    "db:local": "npm --prefix backend run db:local",
+    "dev:api": "npm --prefix backend run dev",
+    "dev:web": "npm --prefix webapp run dev",
+    "dev:mobile": "node mobile/tool/dev_web.cjs --no-open",
+    "migrate": "npm --prefix backend run migrate",
+    "seed:all": "npm --prefix backend run seed:all",
+    "test:api": "npm --prefix backend test",
+    "check": "npm --prefix backend run typecheck && npm --prefix backend test && npm --prefix webapp run lint && npm --prefix webapp run build"
+  }
+}

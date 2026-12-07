@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: backend/package-lock.json }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm audit --omit=dev --audit-level=high
+
+  backend-docker:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: em, POSTGRES_PASSWORD: em, POSTGRES_DB: electro_market }
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U em" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t electro-market-api ./backend
+      - name: Write CI env file
+        run: |
+          cat > ci.env <<ENV
+          NODE_ENV=production
+          PORT=5050
+          API_PREFIX=/api/v1
+          CLIENT_URLS=http://localhost:5173
+          DATABASE_URL=postgresql://em:em@127.0.0.1:5432/electro_market
+          JWT_ACCESS_SECRET=$(openssl rand -hex 32)
+          JWT_REFRESH_SECRET=$(openssl rand -hex 32)
+          COOKIE_SECURE=true
+          COOKIE_SAMESITE=none
+          CLOUDINARY_CLOUD_NAME=ci
+          CLOUDINARY_API_KEY=ci
+          CLOUDINARY_API_SECRET=ci
+          ENV
+      - name: Release step (migrate)
+        run: docker run --rm --network host --env-file ci.env electro-market-api npm run migrate:prod
+      - name: Run container and check /health
+        run: |
+          docker run -d --name api --network host --env-file ci.env electro-market-api
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:5050/health; then echo; exit 0; fi
+            sleep 1
+          done
+          docker logs api; exit 1
+
+  webapp:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: webapp } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: webapp/package-lock.json }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+        env: { VITE_API_URL: 'https://api.example.com/api/v1' }
+      - name: Dev-only /_ui route is not in the production bundle
+        run: "! grep -rq 'UiKitPage\|UI kit' dist"
+      - run: npm audit --omit=dev --audit-level=high
+
+  mobile:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: mobile } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: cp .env.example .env
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test

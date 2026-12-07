@@ -1,0 +1,68 @@
+# Render Blueprint: deploys the API (Docker) and the website (static) from this repo.
+# Render dashboard -> New -> Blueprint -> pick this repo. Fill the values marked sync:false.
+# The mobile APK is built against https://electro-market-api.onrender.com/api/v1:
+# keep the API service name below, or rebuild the APK with the new URL.
+services:
+  - type: web
+    name: electro-market-api
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    plan: free
+    region: frankfurt
+    healthCheckPath: /health
+    # Applies new database migrations (safe to repeat), then starts the API.
+    dockerCommand: sh -c "node dist/scripts/migrate.js && node dist/server.js"
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: API_PREFIX
+        value: /api/v1
+      - key: CLIENT_URLS
+        value: https://electro-market.onrender.com
+      # Website and API are on different onrender.com hosts, so the login cookie must be cross-site.
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: COOKIE_SAMESITE
+        value: none
+      - key: BCRYPT_ROUNDS
+        value: "12"
+      - key: CLOUDINARY_FOLDER
+        value: electro-market
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: DATABASE_URL # Neon pooled connection string, with ?sslmode=require
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+
+  - type: web
+    name: electro-market
+    runtime: static
+    rootDir: webapp
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: VITE_API_URL
+        value: https://electro-market-api.onrender.com/api/v1
+      - key: VITE_APP_NAME
+        value: Electro Market
+      - key: VITE_DEFAULT_CURRENCY
+        value: ETB
+    routes:
+      # Single-page app: every path serves index.html.
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable

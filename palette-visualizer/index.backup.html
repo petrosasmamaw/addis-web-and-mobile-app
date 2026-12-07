@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Electro Market — Palette Visualizer</title>
+<style>
+/* ===== PALETTES: Claude adds your palettes here. Keys = AppColors names. ===== */
+</style>
+<script>
+const PALETTES = [
+  { name: "Current (app_theme.dart)", colors: {
+    ink:"#111318", inkSoft:"#3B4150", muted:"#6B7280", line:"#E6E8EC", surface:"#FFFFFF", canvas:"#F7F8FA",
+    volt:"#F5B800", voltInk:"#7A5B00", voltTint:"#FFF6D6", link:"#1F5FD1",
+    success:"#15803D", successTint:"#E8F5EC", warning:"#B45309", warningTint:"#FEF3E2", danger:"#B91C1C", dangerTint:"#FDECEC", accent:"#F5B800", accentTint:"#FFF6D6" } },
+  { name: "Glacier · Navy · Lemon", colors: {
+    ink:"#101D49", inkSoft:"#3A4670", muted:"#6B7594", line:"#E1E6F0", surface:"#FFFFFF", canvas:"#F6F8FC",
+    volt:"#82B0DB", voltInk:"#24507E", voltTint:"#E6F0F9", link:"#2F64A0",
+    success:"#15803D", successTint:"#E8F5EC", warning:"#B45309", warningTint:"#FEF3E2", danger:"#B91C1C", dangerTint:"#FDECEC",
+    accent:"#F7EB8F", accentTint:"#FDF9DD" } },
+  { name: "Sky · Cloud · Scarlet", colors: {
+    ink:"#0F172A", inkSoft:"#334155", muted:"#64748B", line:"#E2E8F0", surface:"#FFFFFF", canvas:"#F8FAFC",
+    volt:"#2C99D6", voltInk:"#14679A", voltTint:"#E4F2FB", link:"#1B78B0",
+    success:"#15803D", successTint:"#E8F5EC", warning:"#B45309", warningTint:"#FEF3E2", danger:"#D1262A", dangerTint:"#FDECEC",
+    accent:"#EB2F33", accentTint:"#FDE9E9" } },
+];
+</script>
+<style>
+:root{--ink:#111318;--inkSoft:#3B4150;--muted:#6B7280;--line:#E6E8EC;--surface:#fff;--canvas:#F7F8FA;--volt:#F5B800;--voltInk:#7A5B00;--voltTint:#FFF6D6;--link:#1F5FD1;--success:#15803D;--successTint:#E8F5EC;--warning:#B45309;--warningTint:#FEF3E2;--danger:#B91C1C;--dangerTint:#FDECEC;--accent:#F5B800;--accentTint:#FFF6D6}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,"Segoe UI",Roboto,system-ui,sans-serif;background:#0E1014;color:#E8EAED;display:flex;min-height:100vh}
+/* ---------- side panel ---------- */
+aside{width:300px;flex:none;background:#16181D;border-right:1px solid #262A31;padding:18px;overflow:auto;height:100vh;position:sticky;top:0}
+aside h1{font-size:16px;font-weight:700;margin-bottom:2px}
+aside .sub{font-size:12px;color:#8A919C;margin-bottom:16px}
+.tabs{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
+.tab{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;border:1px solid #262A31;background:#1C1F25;color:#E8EAED;cursor:pointer;font:inherit;font-size:13px;text-align:left}
+.tab.on{border-color:#F5B800;background:#2A2618}
+.tab .dots{display:flex;margin-left:auto}
+.tab .dots i{width:12px;height:12px;border-radius:50%;border:1px solid #0006;margin-left:-3px}
+.sec{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#8A919C;margin:14px 0 8px}
+.tok{display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:12.5px}
+.tok input[type=color]{width:28px;height:28px;border:none;background:none;cursor:pointer;padding:0}
+.tok span{flex:1}
+.tok code{font-size:11.5px;color:#8A919C;font-family:ui-monospace,Consolas,monospace}
+textarea{width:100%;height:80px;background:#0E1014;color:#E8EAED;border:1px solid #262A31;border-radius:8px;padding:8px;font:12px ui-monospace,Consolas,monospace}
+.btn{width:100%;margin-top:8px;padding:9px;border-radius:8px;border:none;background:#F5B800;color:#111;font-weight:600;cursor:pointer;font-size:13px}
+.btn.ghost{background:#1C1F25;color:#E8EAED;border:1px solid #262A31}
+/* ---------- stage ---------- */
+main{flex:1;padding:28px;overflow:auto}
+.stage{display:flex;gap:28px;flex-wrap:wrap;justify-content:center}
+.cap{text-align:center;font-size:12px;color:#8A919C;margin-top:10px}
+.phone{width:320px;height:660px;border-radius:44px;background:#000;padding:10px;box-shadow:0 30px 60px #0008,0 0 0 2px #2A2D33}
+.scr{width:100%;height:100%;border-radius:34px;overflow:hidden;background:var(--canvas);position:relative;display:flex;flex-direction:column;color:var(--ink);font-size:13px}
+.status{height:34px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 22px;font-size:12px;font-weight:600;position:relative}
+.status:after{content:"";position:absolute;left:50%;top:8px;transform:translateX(-50%);width:90px;height:22px;background:#000;border-radius:12px}
+.body{flex:1;overflow:hidden;padding:0 16px}
+.row{display:flex;align-items:center;gap:8px}
+.between{justify-content:space-between}
+h2{font-size:20px;font-weight:700;letter-spacing:-.2px}
+h3{font-size:15px;font-weight:600}
+.small{font-size:11.5px;color:var(--muted)}
+.soft{color:var(--inkSoft)}
+.search{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;color:var(--muted);display:flex;gap:8px;align-items:center;margin:12px 0}
+.chips{display:flex;gap:6px;overflow:hidden;margin-bottom:12px}
+.chip{padding:6px 11px;border-radius:99px;background:var(--surface);border:1px solid var(--line);font-size:12px;white-space:nowrap;color:var(--inkSoft)}
+.chip.on{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.banner{background:var(--volt);border-radius:14px;padding:14px;color:var(--ink);position:relative;overflow:hidden;margin-bottom:14px}
+.banner b{font-size:17px;display:block;margin:2px 0 8px}
+.banner .pill{display:inline-block;background:var(--ink);color:var(--accent);font-weight:600;font-size:11px;padding:5px 10px;border-radius:99px}
+.banner svg{position:absolute;right:-6px;bottom:-10px;opacity:.9}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px}
+.thumb{height:78px;border-radius:8px;background:var(--voltTint);display:grid;place-items:center;margin-bottom:6px;position:relative}
+.heart{position:absolute;top:5px;right:5px;width:20px;height:20px;border-radius:50%;background:var(--surface);display:grid;place-items:center}
+.price{font-weight:700;font-variant-numeric:tabular-nums}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:600;padding:3px 7px;border-radius:6px}
+.b-ok{background:var(--successTint);color:var(--success)}
+.b-warn{background:var(--warningTint);color:var(--warning)}
+.b-bad{background:var(--dangerTint);color:var(--danger)}
+.b-volt{background:var(--accentTint);color:var(--ink)}
+.nav{height:62px;flex:none;background:var(--surface);border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:center;padding-bottom:6px}
+.nav div{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px;color:var(--muted)}
+.nav .on{color:var(--ink);font-weight:600}
+.nav .on svg{color:var(--voltInk)}
+.cta{background:var(--volt);color:var(--ink);font-weight:700;border-radius:12px;padding:13px;text-align:center}
+.cta.dark{background:var(--ink);color:var(--surface)}
+.outline{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:12px;text-align:center;font-weight:600}
+a{color:var(--link);text-decoration:none;font-weight:600}
+.hero{height:200px;background:var(--voltTint);display:grid;place-items:center;position:relative}
+.back{position:absolute;top:10px;left:14px;width:34px;height:34px;border-radius:50%;background:var(--surface);display:grid;place-items:center;border:1px solid var(--line)}
+.dots2{position:absolute;bottom:10px;display:flex;gap:4px}
+.dots2 i{width:6px;height:6px;border-radius:3px;background:var(--line)}
+.dots2 i.on{width:16px;background:var(--ink)}
+.spec{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:12.5px}
+.spec span:first-child{color:var(--muted)}
+.av{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:var(--voltInk);background:var(--voltTint);flex:none}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px}
+.stat .n{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:2px}
+.stat.hl{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.stat.hl .small{color:var(--line)}
+.bars{display:flex;align-items:flex-end;gap:6px;height:56px;margin-top:8px}
+.bars i{flex:1;background:var(--line);border-radius:3px}
+.bars i.on{background:var(--volt)}
+.order{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.ico{width:34px;height:34px;border-radius:8px;background:var(--canvas);display:grid;place-items:center;flex:none}
+.toast{position:absolute;left:12px;right:12px;bottom:74px;background:var(--ink);color:var(--surface);border-radius:12px;padding:10px 12px;font-size:12px;display:flex;justify-content:space-between}
+.toast a{color:var(--accent)}
+</style>
+</head>
+<body>
+<aside>
+  <h1>⚡ Palette Visualizer</h1>
+  <div class="sub">Electro Market · 4 app screens</div>
+  <div class="sec">Palettes</div>
+  <div class="tabs" id="tabs"></div>
+  <div class="sec">Fine-tune colors</div>
+  <div id="tokens"></div>
+  <div class="sec">Paste a palette</div>
+  <textarea id="paste" placeholder="#0F766E #F59E0B #111827 ...&#10;or  volt: #22C55E"></textarea>
+  <button class="btn ghost" onclick="applyPaste()">Try pasted colors</button>
+  <button class="btn" onclick="exportDart()">Copy as Dart (AppColors)</button>
+</aside>
+<main><div class="stage" id="stage"></div></main>
+
+<template id="screens">
+<!-- 1. HOME -->
+<div><div class="phone"><div class="scr">
+  <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+  <div class="body">
+    <div class="row between" style="margin-top:6px">
+      <div><div class="small">Deliver to</div><h3>Bole, Addis Ababa ▾</h3></div>
+      <div class="row"><div class="ico" style="background:var(--surface);border:1px solid var(--line)">🔔</div></div>
+    </div>
+    <div class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Search cables, breakers, bulbs…</div>
+    <div class="chips"><span class="chip on">All</span><span class="chip">Lighting</span><span class="chip">Cables</span><span class="chip">Switches</span><span class="chip">Tools</span></div>
+    <div class="banner"><span class="small" style="color:var(--voltInk);font-weight:600">THIS WEEK</span><b>Up to 25% off<br>LED lighting</b><span class="pill">Shop now →</span>
+      <svg width="96" height="96" viewBox="0 0 24 24" fill="var(--voltTint)" stroke="var(--ink)" stroke-width="1.2"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/></svg></div>
+    <div class="row between" style="margin-bottom:8px"><h3>Popular near you</h3><a class="small" style="color:var(--link)">See all</a></div>
+    <div class="grid">
+      <div class="card"><div class="thumb">💡<div class="heart">♡</div></div><div style="font-weight:600">LED Bulb 12W</div><div class="small">Abebe Electric</div><div class="row between" style="margin-top:4px"><span class="price">ETB 180</span><span class="badge b-ok">In stock</span></div></div>
+      <div class="card"><div class="thumb" style="background:var(--accentTint)">🔌<div class="heart" style="color:var(--danger)">♥</div></div><div style="font-weight:600">Cable 2.5mm²</div><div class="small">Tana Supplies</div><div class="row between" style="margin-top:4px"><span class="price">ETB 2,450</span><span class="badge b-warn">Low</span></div></div>
+    </div>
+  </div>
+  <div class="nav">
+    <div class="on"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg>Home</div>
+    <div><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Catalog</div>
+    <div><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m13 2-9 12h7l-1 8 9-12h-7z"/></svg>Electricians</div>
+    <div><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z"/></svg>Saved</div>
+    <div><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Profile</div>
+  </div>
+</div></div><div class="cap">Home</div></div>
+
+<!-- 2. PRODUCT -->
+<div><div class="phone"><div class="scr" style="background:var(--surface)">
+  <div class="status" style="background:var(--voltTint)"><span>9:41</span><span>●●● ▮</span></div>
+  <div class="hero"><div class="back">←</div><div class="back" style="left:auto;right:14px;color:var(--danger)">♥</div>
+    <svg width="110" height="110" viewBox="0 0 24 24" fill="var(--surface)" stroke="var(--ink)" stroke-width="1"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/></svg>
+    <div class="dots2"><i class="on"></i><i></i><i></i></div></div>
+  <div class="body" style="padding-top:14px">
+    <div class="row" style="gap:6px;margin-bottom:6px"><span class="badge b-volt">⚡ Energy saver</span><span class="badge b-ok">✓ In stock · 42</span></div>
+    <h2>Philips LED Bulb 12W E27</h2>
+    <div class="row" style="margin:6px 0 10px"><span class="price" style="font-size:22px">ETB 180</span><span class="small" style="text-decoration:line-through">ETB 240</span><span class="badge b-bad">−25%</span></div>
+    <div class="row" style="padding:10px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px"><div class="av" style="width:34px;height:34px">AE</div><div style="flex:1"><div style="font-weight:600">Abebe Electric</div><div class="small">★ 4.8 · Merkato · 1.2 km</div></div><a>Visit</a></div>
+    <div class="spec"><span>Wattage</span><span>12 W (≈ 100 W)</span></div>
+    <div class="spec"><span>Color temp.</span><span>6500 K daylight</span></div>
+    <div class="spec" style="border:none"><span>Warranty</span><span>1 year</span></div>
+  </div>
+  <div style="padding:12px 16px 18px;display:flex;gap:8px;border-top:1px solid var(--line)"><div class="outline" style="width:56px">💬</div><div class="cta" style="flex:1">Add to cart</div></div>
+</div></div><div class="cap">Product detail</div></div>
+
+<!-- 3. ELECTRICIANS -->
+<div><div class="phone"><div class="scr">
+  <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+  <div class="body">
+    <h2 style="margin-top:6px">Find an electrician</h2>
+    <div class="search">⌕ Wiring, installation, repair…</div>
+    <div class="chips"><span class="chip on">Nearby</span><span class="chip">Top rated</span><span class="chip">Available now</span></div>
+    <div class="card" style="padding:12px;margin-bottom:10px">
+      <div class="row"><div class="av">DT</div><div style="flex:1"><div class="row" style="gap:5px"><b>Dawit Tesfaye</b><span style="color:var(--link)">✔</span></div><div class="small">★ 4.9 (128) · 8 yrs exp.</div></div><span class="badge b-ok">● Available</span></div>
+      <div class="chips" style="margin:10px 0"><span class="chip">House wiring</span><span class="chip">Solar</span><span class="chip">Panels</span></div>
+      <div class="row"><div class="outline" style="flex:1;padding:9px">Call</div><div class="cta" style="flex:1;padding:9px">Hire</div></div>
+    </div>
+    <div class="card" style="padding:12px;margin-bottom:10px">
+      <div class="row"><div class="av">MH</div><div style="flex:1"><b>Meron Haile</b><div class="small">★ 4.7 (64) · 5 yrs exp.</div></div><span class="badge b-warn">● Busy</span></div>
+      <div class="chips" style="margin:10px 0 0"><span class="chip">Repair</span><span class="chip">Lighting</span></div>
+    </div>
+    <div class="card" style="padding:12px">
+      <div class="row"><div class="av">YK</div><div style="flex:1"><b>Yonas Kebede</b><div class="small">★ 4.5 (31) · 3 yrs exp.</div></div><span class="badge b-bad">● Offline</span></div>
+    </div>
+  </div>
+  <div class="toast"><span>Request sent to Dawit ✓</span><a>Undo</a></div>
+  <div class="nav">
+    <div>⌂<br>Home</div><div>▦<br>Catalog</div><div class="on"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="m13 2-9 12h7l-1 8 9-12h-7z"/></svg>Electricians</div><div>♡<br>Saved</div><div>◯<br>Profile</div>
+  </div>
+</div></div><div class="cap">Electricians</div></div>
+
+<!-- 4. SHOP DASHBOARD -->
+<div><div class="phone"><div class="scr">
+  <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+  <div class="body">
+    <div class="row between" style="margin:6px 0 12px"><div><div class="small">Good morning,</div><h2>Abebe Electric</h2></div><div class="av">AE</div></div>
+    <div class="grid" style="margin-bottom:10px">
+      <div class="stat hl"><div class="small">Today's sales</div><div class="n">ETB 14.2k</div><div class="small" style="color:var(--accent)">▲ 12% vs yesterday</div></div>
+      <div class="stat"><div class="small">Orders</div><div class="n">23</div><div class="small" style="color:var(--success)">▲ 4 new</div></div>
+    </div>
+    <div class="stat" style="margin-bottom:10px"><div class="row between"><b>This week</b><span class="small">Mon–Sun</span></div>
+      <div class="bars"><i style="height:40%"></i><i style="height:65%"></i><i style="height:50%"></i><i style="height:80%"></i><i class="on" style="height:100%"></i><i style="height:30%"></i><i style="height:20%"></i></div></div>
+    <div class="row between"><h3>Recent orders</h3><a class="small">View all</a></div>
+    <div class="order"><div class="ico">💡</div><div style="flex:1"><b>#1042 · LED x10</b><div class="small">Selam G. · 10:24</div></div><span class="badge b-ok">Delivered</span></div>
+    <div class="order"><div class="ico">🔌</div><div style="flex:1"><b>#1041 · Cable 50m</b><div class="small">Kaleb A. · 09:51</div></div><span class="badge b-warn">Pending</span></div>
+    <div class="order" style="border:none"><div class="ico">🔧</div><div style="flex:1"><b>#1040 · Breaker</b><div class="small">Hana M. · 09:10</div></div><span class="badge b-bad">Cancelled</span></div>
+  </div>
+  <div style="padding:10px 16px 18px"><div class="cta dark">+ Add product</div></div>
+</div></div><div class="cap">Shop dashboard</div></div>
+</template>
+
+<script>
+const KEYS = ["ink","inkSoft","muted","line","surface","canvas","volt","voltInk","voltTint","link","success","successTint","warning","warningTint","danger","dangerTint","accent","accentTint"];
+const LABEL = {ink:"Secondary / text",inkSoft:"Body text",muted:"Muted text",line:"Borders",surface:"Cards",canvas:"Background",volt:"Primary (brand)",voltInk:"Primary dark",voltTint:"Primary light",link:"Links / accent",success:"Success",successTint:"Success bg",warning:"Warning",warningTint:"Warning bg",danger:"Danger",dangerTint:"Danger bg",accent:"Third (highlight)",accentTint:"Third light"};
+let active = Math.max(0, PALETTES.findIndex(p=>p.name.startsWith("Glacier"))), cur = {...PALETTES[active].colors};
+document.getElementById("stage").innerHTML = document.getElementById("screens").innerHTML;
+
+function apply(c){ KEYS.forEach(k => c[k] && document.documentElement.style.setProperty("--"+k, c[k])); }
+function renderTabs(){
+  tabs.innerHTML = PALETTES.map((p,i)=>`<button class="tab ${i===active?"on":""}" onclick="pick(${i})">${p.name}<span class="dots">${["volt","ink","accent","canvas"].map(k=>`<i style="background:${p.colors[k]}"></i>`).join("")}</span></button>`).join("");
+}
+function renderTokens(){
+  tokens.innerHTML = KEYS.map(k=>`<label class="tok"><input type="color" value="${cur[k]}" oninput="setTok('${k}',this.value)"><span>${LABEL[k]}</span><code id="c_${k}">${cur[k].toUpperCase()}</code></label>`).join("");
+}
+function pick(i){ active=i; cur={...PALETTES[i].colors}; apply(cur); renderTabs(); renderTokens(); }
+function setTok(k,v){ cur[k]=v; document.getElementById("c_"+k).textContent=v.toUpperCase(); apply(cur); }
+function applyPaste(){
+  const t = paste.value, named = [...t.matchAll(/(\w+)\s*[:=]\s*(#[0-9a-f]{6})/gi)];
+  if (named.length) named.forEach(([,k,v]) => KEYS.includes(k) && (cur[k]=v));
+  else { const hex = t.match(/#[0-9a-f]{6}/gi)||[]; ["volt","ink","link","canvas","surface"].forEach((k,i)=>hex[i]&&(cur[k]=hex[i])); }
+  apply(cur); renderTokens();
+}
+function exportDart(){
+  const s = KEYS.map(k=>`  static const ${k} = Color(0xFF${cur[k].slice(1).toUpperCase()});`).join("\n");
+  navigator.clipboard.writeText(s); alert("Copied:\n\n"+s);
+}
+pick(active);
+</script>
+</body>
+</html>

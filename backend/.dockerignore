@@ -1,0 +1,13 @@
+node_modules
+dist
+tests
+scripts
+.pgdata
+coverage
+*.log
+.env
+.env.*
+!.env.example
+vitest.config.ts
+Dockerfile
+.dockerignore

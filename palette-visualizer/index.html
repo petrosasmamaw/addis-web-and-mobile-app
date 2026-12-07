@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Electro Market — Palette Visualizer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<script>
+/* ===== PALETTES: keys = AppColors names ===== */
+const PALETTES = [
+  { name: "Current (app_theme.dart)", colors: {
+    ink:"#111318", inkSoft:"#3B4150", muted:"#6B7280", line:"#E6E8EC", surface:"#FFFFFF", canvas:"#F7F8FA",
+    volt:"#F5B800", voltInk:"#7A5B00", voltTint:"#FFF6D6", link:"#1F5FD1",
+    success:"#15803D", successTint:"#E8F5EC", warning:"#B45309", warningTint:"#FEF3E2", danger:"#B91C1C", dangerTint:"#FDECEC", accent:"#F5B800", accentTint:"#FFF6D6" } },
+  { name: "Glacier · Navy · Lemon", colors: {
+    ink:"#101D49", inkSoft:"#3A4670", muted:"#6B7594", line:"#E1E6F0", surface:"#FFFFFF", canvas:"#F6F8FC",
+    volt:"#82B0DB", voltInk:"#24507E", voltTint:"#E6F0F9", link:"#2F64A0",
+    success:"#15803D", successTint:"#E8F5EC", warning:"#B45309", warningTint:"#FEF3E2", danger:"#B91C1C", dangerTint:"#FDECEC",
+    accent:"#F7EB8F", accentTint:"#FDF9DD" } },
+  { name: "Sky · Cloud · Scarlet", colors: {
+    ink:"#0F172A", inkSoft:"#334155", muted:"#64748B", line:"#E2E8F0", surface:"#FFFFFF", canvas:"#F8FAFC",
+    volt:"#2C99D6", voltInk:"#14679A", voltTint:"#E4F2FB", link:"#1B78B0",
+    success:"#15803D", successTint:"#E8F5EC", warning:"#B45309", warningTint:"#FEF3E2", danger:"#D1262A", dangerTint:"#FDECEC",
+    accent:"#EB2F33", accentTint:"#FDE9E9" } },
+];
+</script>
+<style>
+:root{--ink:#111318;--inkSoft:#3B4150;--muted:#6B7280;--line:#E6E8EC;--surface:#fff;--canvas:#F7F8FA;--volt:#F5B800;--voltInk:#7A5B00;--voltTint:#FFF6D6;--link:#1F5FD1;--success:#15803D;--successTint:#E8F5EC;--warning:#B45309;--warningTint:#FEF3E2;--danger:#B91C1C;--dangerTint:#FDECEC;--accent:#F5B800;--accentTint:#FFF6D6}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Plus Jakarta Sans",Inter,"Segoe UI",system-ui,sans-serif;background:#0E1014;color:#E8EAED;display:flex;min-height:100vh}
+aside{width:300px;flex:none;background:#16181D;border-right:1px solid #262A31;padding:18px;overflow:auto;height:100vh;position:sticky;top:0}
+aside h1{font-size:16px;font-weight:700;margin-bottom:2px}
+aside .sub{font-size:12px;color:#8A919C;margin-bottom:16px}
+.tabs{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
+.tab{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;border:1px solid #262A31;background:#1C1F25;color:#E8EAED;cursor:pointer;font:inherit;font-size:13px;text-align:left}
+.tab.on{border-color:#F5B800;background:#2A2618}
+.tab .dots{display:flex;margin-left:auto}
+.tab .dots i{width:12px;height:12px;border-radius:50%;border:1px solid #0006;margin-left:-3px}
+.sec{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#8A919C;margin:14px 0 8px}
+.tok{display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:12.5px}
+.tok input[type=color]{width:28px;height:28px;border:none;background:none;cursor:pointer;padding:0}
+.tok span{flex:1}
+.tok code{font-size:11.5px;color:#8A919C;font-family:ui-monospace,Consolas,monospace}
+textarea{width:100%;height:80px;background:#0E1014;color:#E8EAED;border:1px solid #262A31;border-radius:8px;padding:8px;font:12px ui-monospace,Consolas,monospace}
+.btn{width:100%;margin-top:8px;padding:9px;border-radius:8px;border:none;background:#F5B800;color:#111;font-weight:600;cursor:pointer;font-size:13px;font-family:inherit}
+.btn.ghost{background:#1C1F25;color:#E8EAED;border:1px solid #262A31}
+main{flex:1;padding:28px;overflow:auto}
+.stage{display:flex;gap:28px;flex-wrap:wrap;justify-content:center}
+.cap{text-align:center;font-size:12px;color:#8A919C;margin-top:10px}
+.phone{width:340px;height:720px;border-radius:46px;background:#000;padding:10px;box-shadow:0 30px 60px #0008,0 0 0 2px #2A2D33}
+.scr{width:100%;height:100%;border-radius:36px;overflow:hidden;background:var(--canvas);position:relative;display:flex;flex-direction:column;color:var(--ink);font-size:13px}
+.status{height:32px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font-size:12px;font-weight:700;position:relative}
+.status:after{content:"";position:absolute;left:50%;top:7px;transform:translateX(-50%);width:90px;height:22px;background:#000;border-radius:12px}
+.body{flex:1;overflow-y:auto;padding:4px 14px 16px;scrollbar-width:none}
+.body::-webkit-scrollbar,.hs::-webkit-scrollbar,.chips::-webkit-scrollbar{display:none}
+.row{display:flex;align-items:center;gap:8px}.between{justify-content:space-between}.end{align-items:flex-end}
+.small{font-size:11.5px;color:var(--muted)}
+/* shared header */
+.hdr{flex:none;padding:2px 14px 10px;background:var(--canvas);box-shadow:0 1px 0 var(--line)}
+.top{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.logo{display:flex;align-items:center;gap:7px;margin-right:auto}
+.logo .mark{width:36px;height:36px;border-radius:50%;border:2px solid var(--voltInk);background:var(--surface);display:grid;place-items:center;color:var(--voltInk)}
+.logo b{display:block;font-weight:800;font-size:14px;line-height:1;color:var(--voltInk);letter-spacing:.4px}
+.logo small{display:block;font-size:8.5px;font-weight:800;letter-spacing:2.4px;color:var(--ink);margin-top:2px}
+.lang{display:flex;align-items:center;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:99px;padding:6px 10px;font-weight:700;font-size:12px;color:var(--ink)}
+.ib{width:34px;height:34px;display:grid;place-items:center;color:var(--voltInk);position:relative}
+.ib .dot{position:absolute;top:6px;right:7px;width:7px;height:7px;border-radius:50%;background:var(--danger);border:1.5px solid var(--canvas)}
+.sbar{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:6px 6px 6px 12px;color:var(--voltInk)}
+.sbar .f{flex:1;border:1px solid var(--line);border-radius:12px;padding:9px 10px;color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sbar .flt{width:36px;height:36px;border-radius:10px;background:var(--voltTint);display:grid;place-items:center;color:var(--voltInk)}
+/* hero banner */
+.hero{height:168px;border-radius:18px;overflow:hidden;position:relative;background:linear-gradient(115deg,var(--ink) 0%,var(--inkSoft) 100%);padding:20px 16px;margin-top:12px}
+.hero:before{content:"";position:absolute;right:-40px;top:-40px;width:200px;height:200px;border-radius:50%;background:var(--volt);opacity:.18}
+.hero h1{font-weight:800;font-size:21px;line-height:1.12;color:var(--volt);position:relative;max-width:170px}
+.hero p{color:#fff;opacity:.85;font-size:12px;font-weight:600;margin-top:4px;position:relative}
+.hero .art{position:absolute;right:6px;bottom:-6px;font-size:100px;filter:drop-shadow(0 0 22px var(--volt))}
+.bp{display:inline-flex;align-items:center;gap:5px;background:var(--volt);color:var(--ink);font-weight:700;font-size:12.5px;padding:9px 15px;border-radius:99px;position:relative;margin-top:12px}
+.pdots{display:flex;justify-content:center;gap:5px;margin:10px 0 2px}
+.pdots i{width:6px;height:6px;border-radius:3px;background:var(--line)}
+.pdots i.on{width:18px;background:var(--voltInk)}
+/* section head */
+.sh{display:flex;justify-content:space-between;align-items:center;margin:18px 0 11px}
+.sh h3{font-weight:800;font-size:17px;display:flex;align-items:center;gap:8px;letter-spacing:-.2px}
+.sh h3:before{content:"";width:4px;height:18px;border-radius:2px;background:var(--voltInk)}
+.sh a{color:var(--voltInk);font-weight:700;font-size:12.5px;display:flex;align-items:center;gap:3px}
+/* lists & cards */
+.hs{display:flex;gap:10px;overflow-x:auto;margin:0 -14px;padding:0 14px 2px;scrollbar-width:none}
+.cat{flex:none;width:98px;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;text-align:center}
+.cat .im{height:66px;background:linear-gradient(160deg,var(--voltTint),var(--surface));display:grid;place-items:center;font-size:34px}
+.cat span{padding:6px 4px;font-size:11.5px;font-weight:600;line-height:1.2;min-height:42px;display:grid;place-items:center}
+.pc{background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.hs .pc{flex:none;width:150px}
+.pc .im{height:122px;position:relative;display:grid;place-items:center;font-size:58px}
+.disc{position:absolute;top:8px;left:8px;background:var(--voltInk);color:#fff;font-size:11px;font-weight:700;padding:3px 7px;border-radius:7px}
+.fav{position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:50%;background:var(--surface);display:grid;place-items:center;color:var(--ink);box-shadow:0 1px 4px #0002}
+.pc .info{padding:9px 10px 10px}
+.nm{font-weight:600;font-size:13px;line-height:1.3;height:34px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.old{font-size:11px;color:var(--muted);text-decoration:line-through;margin-top:5px}
+.pr{font-weight:800;font-size:15px;color:var(--voltInk);font-variant-numeric:tabular-nums}
+.cartb{width:34px;height:34px;flex:none;border-radius:10px;background:var(--voltTint);color:var(--voltInk);display:grid;place-items:center}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.chips{display:flex;gap:7px;overflow-x:auto;margin:0 -14px 12px;padding:0 14px;scrollbar-width:none}
+.chip{flex:none;padding:8px 14px;border-radius:99px;background:var(--surface);border:1px solid var(--line);font-size:12.5px;font-weight:600;color:var(--ink);display:flex;align-items:center;gap:5px}
+.chip.on{background:var(--voltInk);border-color:var(--voltInk);color:#fff}
+.fab{position:absolute;right:16px;bottom:82px;width:48px;height:48px;border-radius:50%;background:var(--voltInk);color:#fff;display:grid;place-items:center;box-shadow:0 6px 16px #0003}
+.fab.wide{width:auto;padding:0 18px;border-radius:99px;display:flex;align-items:center;gap:6px;font-weight:700}
+/* bottom nav */
+.nav{height:66px;flex:none;background:var(--surface);border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:center;padding-bottom:6px}
+.nav div{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:500;color:var(--muted);position:relative}
+.nav .on{color:var(--voltInk);font-weight:700}
+.nav .on:after{content:"";position:absolute;bottom:-6px;width:26px;height:3px;border-radius:2px;background:var(--voltInk)}
+/* badges & misc */
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:7px}
+.b-ok{background:var(--successTint);color:var(--success)}.b-warn{background:var(--warningTint);color:var(--warning)}.b-bad{background:var(--dangerTint);color:var(--danger)}.b-volt{background:var(--accentTint);color:var(--ink)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px}
+.av{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;font-weight:800;font-size:16px;color:var(--voltInk);background:linear-gradient(160deg,var(--voltTint),var(--surface));border:1px solid var(--line);flex:none}
+.star{color:var(--volt)}
+a{color:var(--link);text-decoration:none}
+.bo{display:grid;place-items:center;border:1px solid var(--line);background:var(--surface);border-radius:12px;color:var(--voltInk)}
+/* product page */
+.ptop{display:flex;align-items:center;gap:8px;padding:2px 14px 8px}
+.circ{width:38px;height:38px;border-radius:50%;background:var(--surface);border:1px solid var(--line);display:grid;place-items:center;color:var(--ink)}
+.gal{height:230px;border-radius:20px;background:linear-gradient(160deg,var(--voltTint),var(--surface));border:1px solid var(--line);position:relative;display:grid;place-items:center;font-size:120px}
+.gal .disc{font-size:12px;top:12px;left:12px}
+.thumbs{display:flex;gap:8px;margin:10px 0}
+.thumbs i{width:48px;height:48px;border-radius:12px;background:var(--surface);border:1px solid var(--line);display:grid;place-items:center;font-style:normal;font-size:22px}
+.thumbs i.on{border:2px solid var(--voltInk)}
+.spec{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);font-size:12.5px}
+.spec:last-child{border:none}.spec span:first-child{color:var(--muted)}.spec span:last-child{font-weight:600}
+.buy{flex:none;display:flex;gap:10px;align-items:center;padding:10px 14px 16px;background:var(--surface);border-top:1px solid var(--line)}
+.qty{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:99px;padding:6px 10px;font-weight:700}
+.qty span{color:var(--voltInk);display:grid}
+.bp.big{flex:1;justify-content:center;margin:0;padding:13px;font-size:14px}
+/* dashboard */
+.stat .ti{width:34px;height:34px;border-radius:10px;background:var(--voltTint);display:grid;place-items:center;font-size:17px;margin-bottom:8px}
+.stat .n{font-size:19px;font-weight:800;font-variant-numeric:tabular-nums}
+.bars{display:flex;align-items:flex-end;gap:8px;height:80px;margin-top:4px}
+.bars i{flex:1;background:var(--voltTint);border-radius:6px 6px 3px 3px}
+.bars i.on{background:var(--volt)}
+.days{display:flex;gap:8px;margin-top:6px}.days span{flex:1;text-align:center;font-size:10px;color:var(--muted)}
+.ord{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.ord .ti{width:44px;height:44px;border-radius:12px;background:linear-gradient(160deg,var(--voltTint),var(--surface));display:grid;place-items:center;font-size:22px;flex:none}
+</style>
+</head>
+<body>
+<aside>
+  <h1>⚡ Palette Visualizer</h1>
+  <div class="sub">Electro Market · 4 app screens · scroll inside phones</div>
+  <div class="sec">Palettes</div>
+  <div class="tabs" id="tabs"></div>
+  <div class="sec">Fine-tune colors</div>
+  <div id="tokens"></div>
+  <div class="sec">Paste a palette</div>
+  <textarea id="paste" placeholder="#0F766E #F59E0B #111827 ...&#10;or  volt: #22C55E"></textarea>
+  <button class="btn ghost" onclick="applyPaste()">Try pasted colors</button>
+  <button class="btn" onclick="exportDart()">Copy as Dart (AppColors)</button>
+</aside>
+<main><div class="stage">
+
+<!-- 1. HOME -->
+<div><div class="phone"><div class="scr">
+  <div class="status"><span>9:41</span><span>▂▄▆ ▮</span></div>
+  <header class="hdr" data-search="Search products, brands or categories…"></header>
+  <div class="body">
+    <div class="hero"><h1>Light Up Your Home</h1><p>LED bulbs, cables &amp; switches</p><span class="bp">Shop Now <i data-i="arrowR" data-s="14"></i></span><div class="art">💡</div></div>
+    <div class="pdots"><i></i><i class="on"></i><i></i><i></i><i></i></div>
+    <div class="sh"><h3>Shop Categories</h3><a>See All <i data-i="arrowR" data-s="14"></i></a></div>
+    <div class="hs">
+      <div class="cat"><div class="im">💡</div><span>Lighting</span></div>
+      <div class="cat"><div class="im">🔌</div><span>Cables &amp; Wires</span></div>
+      <div class="cat"><div class="im">🎛️</div><span>Switches</span></div>
+      <div class="cat"><div class="im">☀️</div><span>Solar</span></div>
+      <div class="cat"><div class="im">🛠️</div><span>Tools</span></div>
+    </div>
+    <div class="sh"><h3>Popular Products</h3><a>See All <i data-i="arrowR" data-s="14"></i></a></div>
+    <div class="hs">
+      <div class="pc" data-p="Philips LED Bulb 12W E27|💡|240|180|25"></div>
+      <div class="pc" data-p="Ethio Cable 2.5mm² 100m Roll|🔌|2,900|2,450|15|1"></div>
+      <div class="pc" data-p="Schneider Circuit Breaker 32A|🎛️|850|720|15"></div>
+      <div class="pc" data-p="Cordless Drill 18V Kit|🛠️|6,500|5,400|17|1"></div>
+    </div>
+    <div class="sh"><h3>More to Explore</h3><a>See All <i data-i="arrowR" data-s="14"></i></a></div>
+    <div class="chips"><span class="chip on">All</span><span class="chip">💡 Lighting</span><span class="chip">🔌 Cables &amp; Wires</span><span class="chip">☀️ Solar</span></div>
+    <div class="grid2">
+      <div class="pc" data-p="Solar Panel 300W Monocrystalline|☀️|14,000|11,900|15|1"></div>
+      <div class="pc" data-p="Extension Socket 6-Way Surge|🔌|950|820|14"></div>
+      <div class="pc" data-p="LED Floodlight 50W Outdoor|🔦|1,800|1,450|19"></div>
+      <div class="pc" data-p="Lithium Battery 12V 100Ah|🔋|32,000|27,500|14|1"></div>
+    </div>
+  </div>
+  <div class="fab"><i data-i="up" data-s="22"></i></div>
+  <nav class="nav" data-on="0"></nav>
+</div></div><div class="cap">Home</div></div>
+
+<!-- 2. PRODUCT -->
+<div><div class="phone"><div class="scr">
+  <div class="status"><span>9:41</span><span>▂▄▆ ▮</span></div>
+  <div class="ptop"><span class="circ"><i data-i="back" data-s="18"></i></span><b style="flex:1;text-align:center;font-size:15px">Product Details</b><span class="circ"><i data-i="share" data-s="17"></i></span><span class="circ" style="color:var(--voltInk)"><i data-i="cart" data-s="18"></i></span></div>
+  <div class="body">
+    <div class="gal"><span class="disc">-25%</span><span class="fav" style="top:12px;right:12px;width:34px;height:34px;color:var(--danger)"><i data-i="heart" data-s="17" data-f></i></span>💡
+      <div class="pdots" style="position:absolute;bottom:4px;left:0;right:0"><i class="on"></i><i></i><i></i></div></div>
+    <div class="thumbs"><i class="on">💡</i><i>📦</i><i>🔆</i><i>📐</i></div>
+    <span class="badge b-volt">⚡ Energy saver</span>
+    <h2 style="font-size:19px;font-weight:800;margin:7px 0 4px;line-height:1.25">Philips LED Bulb 12W E27 Daylight</h2>
+    <div class="row small" style="gap:4px"><span class="star"><i data-i="star" data-s="14" data-f></i></span><b style="color:var(--ink)">4.8</b> (126 reviews) · 340 sold</div>
+    <div class="row end" style="margin:10px 0 12px"><span class="pr" style="font-size:24px">180 ETB</span><span class="old" style="font-size:13px">240 ETB</span><span class="badge b-ok" style="margin-left:auto">✓ In stock · 42</span></div>
+    <div class="card row"><div class="av" style="width:42px;height:42px;font-size:13px;border-radius:50%">AE</div><div style="flex:1"><b>Abebe Electric</b><div class="small">★ 4.8 · Merkato · 1.2 km away</div></div><span class="chip" style="padding:7px 12px;color:var(--voltInk)">Visit</span></div>
+    <div class="sh"><h3>Specifications</h3></div>
+    <div class="card" style="padding:4px 12px">
+      <div class="spec"><span>Wattage</span><span>12 W (≈ 100 W)</span></div>
+      <div class="spec"><span>Color temperature</span><span>6500 K</span></div>
+      <div class="spec"><span>Base</span><span>E27</span></div>
+      <div class="spec"><span>Warranty</span><span>1 year</span></div>
+    </div>
+    <div class="sh"><h3>Similar Products</h3><a>See All <i data-i="arrowR" data-s="14"></i></a></div>
+    <div class="hs">
+      <div class="pc" data-p="LED Floodlight 50W Outdoor|🔦|1,800|1,450|19|1"></div>
+      <div class="pc" data-p="Osram LED Tube 18W|💡|420|350|17"></div>
+    </div>
+  </div>
+  <div class="buy"><div class="qty"><span><i data-i="minus" data-s="16"></i></span>1<span><i data-i="plus" data-s="16"></i></span></div><span class="bp big"><i data-i="cart" data-s="17"></i> Add to Cart</span></div>
+</div></div><div class="cap">Product detail</div></div>
+
+<!-- 3. ELECTRICIANS -->
+<div><div class="phone"><div class="scr">
+  <div class="status"><span>9:41</span><span>▂▄▆ ▮</span></div>
+  <header class="hdr" data-search="Search electricians or services…"></header>
+  <div class="body">
+    <div class="hero" style="height:132px"><h1 style="max-width:190px">Need an Electrician Today?</h1><span class="bp">Book Now <i data-i="arrowR" data-s="14"></i></span><div class="art" style="font-size:84px">👷</div></div>
+    <div class="sh"><h3>Services</h3></div>
+    <div class="chips"><span class="chip on">All</span><span class="chip">🏠 House wiring</span><span class="chip">☀️ Solar</span><span class="chip">🔧 Repair</span></div>
+    <div class="sh" style="margin-top:4px"><h3>Top Rated Near You</h3><a>See All <i data-i="arrowR" data-s="14"></i></a></div>
+    <div class="card" style="margin-bottom:10px">
+      <div class="row" style="align-items:flex-start"><div class="av">DT</div><div style="flex:1"><div class="row" style="gap:4px"><b style="font-size:14px">Dawit Tesfaye</b><span style="color:var(--link)"><i data-i="check" data-s="14"></i></span></div><div class="small">House wiring · 8 yrs exp.</div><div class="row small" style="gap:3px;margin-top:3px"><span class="star"><i data-i="star" data-s="13" data-f></i></span><b style="color:var(--ink)">4.9</b> (128) · 2.1 km</div></div><span class="badge b-ok">● Available</span></div>
+      <div class="row between" style="margin-top:12px"><div><div class="small">Starting from</div><div class="pr">500 ETB</div></div><div class="row"><span class="bo" style="width:40px;height:40px"><i data-i="phone" data-s="17"></i></span><span class="bp" style="margin:0">Hire Now</span></div></div>
+    </div>
+    <div class="card" style="margin-bottom:10px">
+      <div class="row" style="align-items:flex-start"><div class="av">MH</div><div style="flex:1"><b style="font-size:14px">Meron Haile</b><div class="small">Lighting &amp; repair · 5 yrs</div><div class="row small" style="gap:3px;margin-top:3px"><span class="star"><i data-i="star" data-s="13" data-f></i></span><b style="color:var(--ink)">4.7</b> (64) · 3.4 km</div></div><span class="badge b-warn">● Busy</span></div>
+      <div class="row between" style="margin-top:12px"><div><div class="small">Starting from</div><div class="pr">400 ETB</div></div><div class="row"><span class="bo" style="width:40px;height:40px"><i data-i="phone" data-s="17"></i></span><span class="bp" style="margin:0">Hire Now</span></div></div>
+    </div>
+    <div class="card">
+      <div class="row" style="align-items:flex-start"><div class="av">YK</div><div style="flex:1"><b style="font-size:14px">Yonas Kebede</b><div class="small">Solar installation · 3 yrs</div></div><span class="badge b-bad">● Offline</span></div>
+    </div>
+  </div>
+  <nav class="nav" data-on="2"></nav>
+</div></div><div class="cap">Electricians</div></div>
+
+<!-- 4. SHOP DASHBOARD -->
+<div><div class="phone"><div class="scr">
+  <div class="status"><span>9:41</span><span>▂▄▆ ▮</span></div>
+  <div class="hdr" style="padding-top:4px"><div class="top" style="margin:0"><div class="av" style="width:42px;height:42px;font-size:14px;border-radius:50%">AE</div><div style="flex:1"><div class="small">Good morning 👋</div><b style="font-size:16px;font-weight:800">Abebe Electric</b></div><span class="ib"><i data-i="bell" data-s="22"></i><span class="dot"></span></span></div></div>
+  <div class="body">
+    <div class="hero" style="height:118px;padding:16px"><p style="margin:0">Today's sales</p><h1 style="font-size:26px;max-width:none;margin-top:4px">14,200 ETB</h1><span class="badge" style="background:var(--volt);color:var(--ink);margin-top:10px;position:relative">▲ 12% vs yesterday</span><div class="art" style="font-size:70px;bottom:4px;right:14px">📈</div></div>
+    <div class="grid2" style="margin-top:10px">
+      <div class="card stat"><div class="ti">🧾</div><div class="small">Orders</div><div class="n">23</div><div class="small" style="color:var(--success);font-weight:700">▲ 4 new</div></div>
+      <div class="card stat"><div class="ti">📦</div><div class="small">Products</div><div class="n">148</div><div class="small" style="color:var(--warning);font-weight:700">6 low stock</div></div>
+    </div>
+    <div class="sh"><h3>Weekly Sales</h3><a>This week ⌄</a></div>
+    <div class="card"><div class="bars"><i style="height:40%"></i><i style="height:65%"></i><i style="height:50%"></i><i style="height:80%"></i><i class="on" style="height:100%"></i><i style="height:30%"></i><i style="height:22%"></i></div>
+      <div class="days"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span style="color:var(--voltInk);font-weight:700">Fri</span><span>Sat</span><span>Sun</span></div></div>
+    <div class="sh"><h3>Recent Orders</h3><a>See All <i data-i="arrowR" data-s="14"></i></a></div>
+    <div class="card ord"><div class="ti">💡</div><div style="flex:1"><b>#1042 · LED Bulb ×10</b><div class="small">Selam G. · 10:24</div></div><div style="text-align:right"><div class="pr" style="font-size:13px">1,800 ETB</div><span class="badge b-ok">Delivered</span></div></div>
+    <div class="card ord"><div class="ti">🔌</div><div style="flex:1"><b>#1041 · Cable 50m</b><div class="small">Kaleb A. · 09:51</div></div><div style="text-align:right"><div class="pr" style="font-size:13px">2,450 ETB</div><span class="badge b-warn">Pending</span></div></div>
+    <div class="card ord" style="margin-bottom:56px"><div class="ti">🎛️</div><div style="flex:1"><b>#1040 · Breaker 32A</b><div class="small">Hana M. · 09:10</div></div><div style="text-align:right"><div class="pr" style="font-size:13px">720 ETB</div><span class="badge b-bad">Cancelled</span></div></div>
+  </div>
+  <div class="fab wide"><i data-i="plus" data-s="18"></i> Add Product</div>
+  <nav class="nav" data-on="4"></nav>
+</div></div><div class="cap">Shop dashboard</div></div>
+
+</div></main>
+
+<script>
+const I={home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+grid:'<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>',
+heart:'<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z"/>',
+bolt:'<path d="m13 2-9 12h7l-1 8 9-12h-7z"/>',
+user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+filter:'<path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/>',
+cart:'<path d="M3 4h2l2.4 10.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 8H6"/><circle cx="9" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/>',
+bell:'<path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 8 2.5 8h-17S6 15 6 9"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+chev:'<path d="m6 9 6 6 6-6"/>',arrowR:'<path d="M5 12h14m-6-6 6 6-6 6"/>',up:'<path d="M12 19V5m-6 6 6-6 6 6"/>',
+back:'<path d="M19 12H5m6-6-6 6 6 6"/>',
+share:'<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/>',
+star:'<path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/>',
+check:'<path d="m5 12 5 5 9-10"/>',
+phone:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
+plus:'<path d="M12 5v14M5 12h14"/>',minus:'<path d="M5 12h14"/>'};
+const ic=(n,s=20,f)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="${f?'currentColor':'none'}" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="display:block">${I[n]}</svg>`;
+document.querySelectorAll(".hdr[data-search]").forEach(h=>h.innerHTML=`<div class="top"><div class="logo"><span class="mark">${ic('bolt',18,1)}</span><div><b>ELECTRO</b><small>MARKET</small></div></div>
+<span class="lang">${ic('globe',15)} EN ${ic('chev',13)}</span><span class="ib">${ic('cart',22)}</span><span class="ib">${ic('bell',22)}<span class="dot"></span></span></div>
+<div class="sbar">${ic('search',20)}<span class="f">${h.dataset.search}</span><span class="flt">${ic('filter',18)}</span></div>`);
+document.querySelectorAll(".pc[data-p]").forEach(c=>{const[n,e,o,p,d,t]=c.dataset.p.split("|");
+c.innerHTML=`<div class="im" style="background:linear-gradient(160deg,var(--${t?'accentTint':'voltTint'}),var(--surface))"><span class="disc">-${d}%</span><span class="fav">${ic('heart',15)}</span>${e}</div>
+<div class="info"><div class="nm">${n}</div><div class="row between end"><div><div class="old">${o} ETB</div><div class="pr">${p} ETB</div></div><span class="cartb">${ic('cart',18)}</span></div></div>`;});
+const NAV=[["home","Home"],["grid","Categories"],["bolt","Electricians"],["heart","Saved"],["user","Profile"]];
+document.querySelectorAll(".nav").forEach(n=>n.innerHTML=NAV.map(([i,l],k)=>`<div class="${k==n.dataset.on?'on':''}">${ic(i,22,k==n.dataset.on)}${l}</div>`).join(""));
+document.querySelectorAll("[data-i]").forEach(e=>e.outerHTML=ic(e.dataset.i,+e.dataset.s||20,e.hasAttribute("data-f")));
+
+/* ---------- palette panel ---------- */
+const KEYS=["ink","inkSoft","muted","line","surface","canvas","volt","voltInk","voltTint","link","success","successTint","warning","warningTint","danger","dangerTint","accent","accentTint"];
+const LABEL={ink:"Secondary / text",inkSoft:"Body text",muted:"Muted text",line:"Borders",surface:"Cards",canvas:"Background",volt:"Primary (brand)",voltInk:"Primary dark",voltTint:"Primary light",link:"Links / accent",success:"Success",successTint:"Success bg",warning:"Warning",warningTint:"Warning bg",danger:"Danger",dangerTint:"Danger bg",accent:"Third (highlight)",accentTint:"Third light"};
+let active=Math.max(0,PALETTES.findIndex(p=>p.name.startsWith("Glacier"))),cur={...PALETTES[active].colors};
+function apply(c){KEYS.forEach(k=>c[k]&&document.documentElement.style.setProperty("--"+k,c[k]));}
+function renderTabs(){tabs.innerHTML=PALETTES.map((p,i)=>`<button class="tab ${i===active?"on":""}" onclick="pick(${i})">${p.name}<span class="dots">${["volt","ink","accent","canvas"].map(k=>`<i style="background:${p.colors[k]}"></i>`).join("")}</span></button>`).join("");}
+function renderTokens(){tokens.innerHTML=KEYS.map(k=>`<label class="tok"><input type="color" value="${cur[k]}" oninput="setTok('${k}',this.value)"><span>${LABEL[k]}</span><code id="c_${k}">${cur[k].toUpperCase()}</code></label>`).join("");}
+function pick(i){active=i;cur={...PALETTES[i].colors};apply(cur);renderTabs();renderTokens();}
+function setTok(k,v){cur[k]=v;document.getElementById("c_"+k).textContent=v.toUpperCase();apply(cur);}
+function applyPaste(){const t=paste.value,named=[...t.matchAll(/(\w+)\s*[:=]\s*(#[0-9a-f]{6})/gi)];
+ if(named.length)named.forEach(([,k,v])=>KEYS.includes(k)&&(cur[k]=v));
+ else{const hex=t.match(/#[0-9a-f]{6}/gi)||[];["volt","ink","accent","canvas","surface"].forEach((k,i)=>hex[i]&&(cur[k]=hex[i]));}
+ apply(cur);renderTokens();}
+function exportDart(){const s=KEYS.map(k=>`  static const ${k} = Color(0xFF${cur[k].slice(1).toUpperCase()});`).join("\n");navigator.clipboard.writeText(s);alert("Copied:\n\n"+s);}
+pick(active);
+</script>
+</body>
+</html>
