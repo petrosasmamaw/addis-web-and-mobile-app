@@ -12,8 +12,13 @@ if (!parsed.success) {
   throw new Error(`Invalid webapp environment (check webapp/.env): ${lines}`);
 }
 
+// The API was first planned at electro-market-api.onrender.com but is deployed as
+// addis-web-and-mobile-app.onrender.com; rewrite the old host if a stale env var still points there.
+const LEGACY_API_HOST = 'electro-market-api.onrender.com';
+const LIVE_API_HOST = 'addis-web-and-mobile-app.onrender.com';
+
 export const env = {
-  apiUrl: parsed.data.VITE_API_URL.replace(/\/$/, ''),
+  apiUrl: parsed.data.VITE_API_URL.replace(LEGACY_API_HOST, LIVE_API_HOST).replace(/\/$/, ''),
   appName: parsed.data.VITE_APP_NAME,
   currency: parsed.data.VITE_DEFAULT_CURRENCY,
 };

@@ -13,7 +13,7 @@ const schema = z.object({
     .transform((s) =>
       s
         .split(',')
-        .map((u) => u.trim())
+        .map((u) => u.trim().replace(/\/+$/, ''))
         .filter(Boolean),
     ),
 

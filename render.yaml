@@ -1,6 +1,6 @@
 # Render Blueprint: deploys the API (Docker) and the website (static) from this repo.
 # Render dashboard -> New -> Blueprint -> pick this repo. Fill the values marked sync:false.
-# The mobile APK is built against https://electro-market-api.onrender.com/api/v1:
+# The mobile APK is built against https://addis-web-and-mobile-app.onrender.com/api/v1:
 # keep the API service name below, or rebuild the APK with the new URL.
 services:
   - type: web
@@ -19,7 +19,7 @@ services:
       - key: API_PREFIX
         value: /api/v1
       - key: CLIENT_URLS
-        value: https://electro-market.onrender.com
+        value: https://addis-web-and-mobile-app.vercel.app
       # Website and API are on different onrender.com hosts, so the login cookie must be cross-site.
       - key: COOKIE_SECURE
         value: "true"
@@ -52,7 +52,7 @@ services:
       - key: NODE_VERSION
         value: "22"
       - key: VITE_API_URL
-        value: https://electro-market-api.onrender.com/api/v1
+        value: https://addis-web-and-mobile-app.onrender.com/api/v1
       - key: VITE_APP_NAME
         value: Electro Market
       - key: VITE_DEFAULT_CURRENCY

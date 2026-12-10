@@ -1,0 +1,129 @@
+ELECTRO MARKET — PARTNER TESTING
+================================
+
+Web: https://addis-web-and-mobile-app.vercel.app
+APK: electro market.apk
+Password (all demo accounts): 12345678
+
+WEB vs MOBILE
+  Web = Customer + Shop + Electrician + Super Admin
+  Mobile APK = Customer + Shop + Electrician (NO Super Admin)
+
+========================================
+A. GUEST (no login) — Web + Mobile
+========================================
+  [ ] Home: promos, categories, products
+  [ ] Browse / search products & electricians
+  [ ] Product page: no phone/Telegram without login
+  [ ] Register / Login screens work
+
+========================================
+B. CUSTOMER — Web + Mobile
+========================================
+Register: Customer, phone e.g. 0933333333, password 12345678
+
+  Under Home & catalog:
+    [ ] Search and categories
+    [ ] Open product detail
+
+  Under Contact:
+    [ ] Logged in: Show contact → see shop phone/Telegram
+    [ ] Logged out: contact hidden
+
+  Under Favorites:
+    [ ] Save product → appears in Saved
+    [ ] Remove from Saved
+
+  Under Electricians:
+    [ ] List, filter by skill, open profile
+
+  Under Account:
+    [ ] Edit profile, change password
+
+========================================
+C. SHOP — Web + Mobile (test BOTH)
+========================================
+Login: 0911111111 (Dawit) or 0922222222 (Selam) / 12345678
+
+  Under Dashboard:
+    [ ] Overview loads after login
+
+  Under Products:
+    [ ] See product list
+    [ ] Add product (photo, price, category) → publish
+    [ ] Edit product → saves
+    [ ] Product visible on public site
+
+  Under Stats:
+    [ ] Stats page loads
+
+  Under Shop profile:
+    [ ] Edit name, description, logo
+    [ ] Public shop page updates
+
+  Under Account:
+    [ ] Change password
+
+========================================
+D. ELECTRICIAN — Web + Mobile (test BOTH)
+========================================
+Login: 0944444444 (Abebe) or 0900000102 / 0900000103 / 12345678
+
+  Under Dashboard:
+    [ ] Overview loads
+
+  Under Profile & skills:
+    [ ] Edit bio, headline, experience, area
+    [ ] Update skills
+    [ ] Add portfolio photos
+    [ ] Toggle available on/off
+
+  Under Public listing:
+    [ ] Find electrician on public Electricians page
+    [ ] Profile shows skills/bio
+
+  Under Account:
+    [ ] Change password
+
+========================================
+E. SUPER ADMIN — WEB ONLY (not APK)
+========================================
+Login: 0900000000 / 12345678 → Admin menu
+
+  Under Dashboard:
+    [ ] Stats / charts load
+
+  Under Approvals:
+    [ ] Shops: list, approve/reject/suspend
+    [ ] Electricians: list, approve/reject/suspend
+
+  Under Shops:
+    [ ] Search, open shop detail, see products
+
+  Under Electricians:
+    [ ] Search, open profile detail
+
+  Under Products:
+    [ ] List all, hide product with reason
+
+  Under Users:
+    [ ] List users, activate/deactivate
+
+  Under Categories:
+    [ ] Manage categories + images, sub-categories
+
+  Under Skills:
+    [ ] Manage skills + images
+
+  Under Payments (optional):
+    [ ] Settings page opens
+
+  Under Audit log:
+    [ ] Actions listed
+
+  Under Account:
+    [ ] Change admin password
+
+========================================
+Report bugs: role, phone, web or APK, screen, screenshot.
+TEST ONLY — change passwords before real users.

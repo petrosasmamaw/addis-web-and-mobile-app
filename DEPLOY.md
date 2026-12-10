@@ -4,7 +4,7 @@ Everything deploys to **Render** from this repo using [render.yaml](render.yaml)
 
 | Part | Render service | Address |
 |---|---|---|
-| Backend API | `electro-market-api` (Docker, free) | https://electro-market-api.onrender.com |
+| Backend API | `electro-market-api` (Docker, free) | https://addis-web-and-mobile-app.onrender.com |
 | Website | `electro-market` (static, free) | https://electro-market.onrender.com |
 | Database | Neon (already set up) | from `DATABASE_URL` |
 | Images | Cloudinary (already set up) | from `CLOUDINARY_*` |
@@ -22,7 +22,7 @@ Push this folder to a GitHub repository (private is fine). `.env` files, the APK
 The API applies any new database migrations every time it starts, so no manual step is needed.
 
 ## 3. Check it
-- https://electro-market-api.onrender.com/health → `{"status":"ok"...}`
+- https://addis-web-and-mobile-app.onrender.com/health → `{"status":"ok"...}`
 - https://electro-market.onrender.com → the website
 - Install `electro market.apk` on a phone → it talks to the same API.
 
