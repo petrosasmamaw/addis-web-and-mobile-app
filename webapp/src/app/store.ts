@@ -1,6 +1,6 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { setupListeners } from '@reduxjs/toolkit/query';
-import { authReducer } from '@/features/auth/slice';
+import { authReducer, SESSION_HINT_KEY } from '@/features/auth/slice';
 import { api } from '@/lib/api';
 
 export const store = configureStore({
@@ -12,6 +12,19 @@ export const store = configureStore({
 });
 
 setupListeners(store.dispatch);
+
+// Remember whether this browser holds a session, so the boot refresh is skipped for
+// visitors who never logged in (it would only return 401).
+store.subscribe(() => {
+  const { status, user } = store.getState().auth;
+  if (status !== 'ready') return;
+  try {
+    if (user) localStorage.setItem(SESSION_HINT_KEY, '1');
+    else localStorage.removeItem(SESSION_HINT_KEY);
+  } catch {
+    /* storage unavailable */
+  }
+});
 
 export type RootState = ReturnType<typeof store.getState>;
 export type AppDispatch = typeof store.dispatch;

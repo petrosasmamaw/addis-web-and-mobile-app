@@ -31,5 +31,8 @@ const slice = createSlice({
   },
 });
 
+/** localStorage flag: set while logged in, so app boot only tries /auth/refresh when a cookie may exist. */
+export const SESSION_HINT_KEY = 'em_has_session';
+
 export const { sessionSet, userSet, loggedOut } = slice.actions;
 export const authReducer = slice.reducer;

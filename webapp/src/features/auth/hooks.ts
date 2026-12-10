@@ -2,14 +2,23 @@ import { useEffect } from 'react';
 import { useAppDispatch, useAppSelector } from '@/app/hooks';
 import { env } from '@/lib/env';
 import type { Session } from '@/lib/types';
-import { loggedOut, sessionSet } from './slice';
+import { loggedOut, sessionSet, SESSION_HINT_KEY } from './slice';
 
 export const useAuth = () => useAppSelector((s) => s.auth);
 
 /** Only ever one boot refresh, even under StrictMode's double effects (the refresh token rotates). */
 let boot: Promise<Session | null> | null = null;
 
+function hasSessionHint() {
+  try {
+    return localStorage.getItem(SESSION_HINT_KEY) === '1';
+  } catch {
+    return true;
+  }
+}
+
 function restore(): Promise<Session | null> {
+  if (!boot && !hasSessionHint()) boot = Promise.resolve(null);
   boot ??= fetch(`${env.apiUrl}/auth/refresh`, {
     method: 'POST',
     credentials: 'include',
