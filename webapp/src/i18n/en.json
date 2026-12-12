@@ -443,9 +443,11 @@
   "pf": {
     "editTitle": "Edit product",
     "newTitle": "New product",
-    "newSub": "Fill in the details. You can add photos after the first save.",
+    "newSub": "Fill in the details and add photos before you publish.",
     "saved": "Product saved",
     "createdAddPhotos": "Product created. Now add photos.",
+    "created": "Product saved with photos.",
+    "photosPendingHint": "Photos upload when you save or publish.",
     "viewLive": "View live",
     "hidden": "An admin hid this product, so it can't be published:",
     "title": "Title",

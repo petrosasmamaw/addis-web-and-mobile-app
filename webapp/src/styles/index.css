@@ -250,3 +250,24 @@
     transform: translate(10px, 8px);
   }
 }
+
+@keyframes upload-glow {
+  0%,
+  100% {
+    border-color: var(--color-line);
+    box-shadow: none;
+  }
+  50% {
+    border-color: var(--color-volt);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-volt) 28%, transparent);
+  }
+}
+@keyframes upload-icon-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}

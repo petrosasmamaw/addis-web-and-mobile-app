@@ -1,7 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowLeft, ArrowRight, ImagePlus, Loader2, Plus, Star, Trash2, X } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 import { z } from 'zod';
@@ -137,12 +138,15 @@ function ProductForm({ product }: { product?: OwnProduct }) {
   const [create] = useCreateProductMutation();
   const [update] = useUpdateProductMutation();
   const [banner, setBanner] = useState<string | null>(null);
+  const [pendingPhotos, setPendingPhotos] = useState<File[]>([]);
+  const [uploading, setUploading] = useState(false);
   const { register, control, handleSubmit, setError, formState, reset } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: toValues(product),
   });
   const specs = useFieldArray({ control, name: 'specs' });
   const fe = formState.errors;
+  const busy = formState.isSubmitting || uploading;
 
   const catOptions = useMemo(
     () =>
@@ -165,7 +169,26 @@ function ProductForm({ product }: { product?: OwnProduct }) {
           toast(t('pf.saved'), 'success');
         } else {
           const p = await create(body).unwrap();
-          toast(t('pf.createdAddPhotos'), 'success');
+          if (pendingPhotos.length) {
+            setUploading(true);
+            try {
+              await upload(
+                `/shop/products/${p.id}/images`,
+                'images',
+                pendingPhotos,
+                ['OwnProduct', 'Product'],
+              );
+              setPendingPhotos([]);
+              toast(t('pf.created'), 'success');
+            } catch (e) {
+              toast(errorMessage(e, t('pf.uploadFailed')), 'danger');
+              toast(t('pf.createdAddPhotos'), 'success');
+            } finally {
+              setUploading(false);
+            }
+          } else {
+            toast(t('pf.createdAddPhotos'), 'success');
+          }
           nav(`/dashboard/products/${p.id}/edit`, { replace: true });
         }
       } catch (e) {
@@ -366,9 +389,11 @@ function ProductForm({ product }: { product?: OwnProduct }) {
           {product ? (
             <ImageManager product={product} />
           ) : (
-            <p className="rounded-control bg-canvas px-3 py-3 text-small text-muted">
-              {t('pf.photosAfterSave')}
-            </p>
+            <PendingPhotoManager
+              files={pendingPhotos}
+              onChange={setPendingPhotos}
+              disabled={busy}
+            />
           )}
         </div>
       </div>
@@ -390,24 +415,152 @@ function ProductForm({ product }: { product?: OwnProduct }) {
             <Button
               type="button"
               variant="secondary"
-              loading={formState.isSubmitting}
+              loading={busy}
               onClick={() => void save('draft')()}
             >
               {t('pf.saveDraft')}
             </Button>
           )}
           {publishFlow ? (
-            <Button type="submit" loading={formState.isSubmitting}>
+            <Button type="submit" loading={busy}>
               {t('pf.publish')}
             </Button>
           ) : (
-            <Button type="submit" loading={formState.isSubmitting}>
+            <Button type="submit" loading={busy}>
               {t('pf.save')}
             </Button>
           )}
         </div>
       </div>
     </form>
+  );
+}
+
+function filterImageFiles(
+  list: FileList | null,
+  max: number,
+  toast: ReturnType<typeof useToast>,
+  t: TFunction,
+) {
+  const files = [...(list ?? [])].filter((f) => f.type.startsWith('image/'));
+  if (!files.length) return [] as File[];
+  const tooBig = files.find((f) => f.size > MAX_MB * 1024 * 1024);
+  if (tooBig) {
+    toast(t('pf.tooBig', { name: tooBig.name, mb: MAX_MB }), 'danger');
+    return [];
+  }
+  if (files.length > max) {
+    toast(t('pf.tooMany', { n: MAX_IMAGES }), 'danger');
+    return files.slice(0, max);
+  }
+  return files;
+}
+
+function UploadAddButton({
+  label,
+  progress,
+  disabled,
+  onClick,
+  className,
+}: {
+  label: string;
+  progress: number | null;
+  disabled?: boolean;
+  onClick: () => void;
+  className?: string;
+}) {
+  const idle = progress === null && !disabled;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled || progress !== null}
+      className={cn(
+        'flex aspect-square w-full flex-col items-center justify-center gap-1.5 rounded-control border border-dashed border-line bg-canvas text-small text-muted transition-colors hover:border-ink hover:text-ink',
+        idle && 'animate-[upload-glow_2.2s_ease-in-out_infinite]',
+        className,
+      )}
+    >
+      <ImagePlus
+        size={22}
+        strokeWidth={1.75}
+        className={cn(idle && 'animate-[upload-icon-bob_2.2s_ease-in-out_infinite]')}
+      />
+      <span>{progress !== null ? `${progress}%` : label}</span>
+    </button>
+  );
+}
+
+function PendingPhotoManager({
+  files,
+  onChange,
+  disabled,
+}: {
+  files: File[];
+  onChange: (f: File[]) => void;
+  disabled?: boolean;
+}) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const input = useRef<HTMLInputElement>(null);
+  const [previews, setPreviews] = useState<{ file: File; url: string }[]>([]);
+
+  useEffect(() => {
+    const next = files.map((file) => ({ file, url: URL.createObjectURL(file) }));
+    setPreviews(next);
+    return () => next.forEach((p) => URL.revokeObjectURL(p.url));
+  }, [files]);
+
+  const left = MAX_IMAGES - files.length;
+  const onFiles = (list: FileList | null) => {
+    if (input.current) input.current.value = '';
+    const picked = filterImageFiles(list, left, toast, t);
+    if (picked.length) onChange([...files, ...picked]);
+  };
+
+  return (
+    <fieldset>
+      <legend className="text-label text-ink">{t('pf.photos')}</legend>
+      <p className="text-small text-muted">{t('pf.photosHint', { n: MAX_IMAGES, mb: MAX_MB })}</p>
+      <p className="mt-1 text-small text-muted">{t('pf.photosPendingHint')}</p>
+      <ul className="mt-3 grid grid-cols-3 gap-2">
+        {previews.map(({ file, url }) => (
+          <li
+            key={`${file.name}-${file.size}-${file.lastModified}`}
+            className="relative aspect-square overflow-hidden rounded-control bg-canvas ring-2 ring-volt/30"
+          >
+            <img src={url} alt="" className="size-full object-cover" />
+            <button
+              type="button"
+              aria-label={t('pf.deletePhoto')}
+              className="absolute top-1 right-1 rounded-full bg-ink/75 p-1 text-white"
+              disabled={disabled}
+              onClick={() => onChange(files.filter((f) => f !== file))}
+            >
+              <X size={14} />
+            </button>
+          </li>
+        ))}
+        {left > 0 && (
+          <li>
+            <UploadAddButton
+              label={t('pf.addPhotos')}
+              progress={null}
+              disabled={disabled}
+              onClick={() => input.current?.click()}
+            />
+          </li>
+        )}
+      </ul>
+      <input
+        ref={input}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        multiple
+        hidden
+        onChange={(e) => onFiles(e.target.files)}
+      />
+    </fieldset>
   );
 }
 
@@ -423,12 +576,9 @@ function ImageManager({ product }: { product: OwnProduct }) {
   const left = MAX_IMAGES - images.length;
 
   const onFiles = async (list: FileList | null) => {
-    const files = [...(list ?? [])].filter((f) => f.type.startsWith('image/'));
     if (input.current) input.current.value = '';
+    const files = filterImageFiles(list, left, toast, t);
     if (!files.length) return;
-    const tooBig = files.find((f) => f.size > MAX_MB * 1024 * 1024);
-    if (tooBig) return toast(t('pf.tooBig', { name: tooBig.name, mb: MAX_MB }), 'danger');
-    if (files.length > left) return toast(t('pf.tooMany', { n: MAX_IMAGES }), 'danger');
     setProgress(0);
     try {
       await upload(
@@ -545,15 +695,11 @@ function ImageManager({ product }: { product: OwnProduct }) {
         ))}
         {left > 0 && (
           <li>
-            <button
-              type="button"
+            <UploadAddButton
+              label={t('pf.addPhotos')}
+              progress={progress}
               onClick={() => input.current?.click()}
-              disabled={progress !== null}
-              className="flex aspect-square w-full flex-col items-center justify-center gap-1 rounded-control border border-dashed border-line text-small text-muted hover:border-ink hover:text-ink"
-            >
-              <ImagePlus size={20} strokeWidth={1.75} />
-              {progress !== null ? `${progress}%` : t('pf.addPhotos')}
-            </button>
+            />
           </li>
         )}
       </ul>

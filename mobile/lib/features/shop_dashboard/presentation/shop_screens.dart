@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -224,7 +226,7 @@ class ProductFormScreen extends ConsumerStatefulWidget {
   ConsumerState<ProductFormScreen> createState() => _ProductFormState();
 }
 
-class _ProductFormState extends ConsumerState<ProductFormScreen> {
+class _ProductFormState extends ConsumerState<ProductFormScreen> with SingleTickerProviderStateMixin {
   final _form = GlobalKey<FormState>();
   final _c = {
     for (final k in ['title', 'brand', 'model', 'price', 'quantity', 'warrantyMonths', 'description'])
@@ -244,12 +246,25 @@ class _ProductFormState extends ConsumerState<ProductFormScreen> {
   Map<String, String> _fieldErrors = {};
 
   ShopRepository get _repo => ref.read(shopRepoProvider);
+  late final AnimationController _photoPulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2200),
+  )..repeat(reverse: true);
 
   @override
   void initState() {
     super.initState();
     _id = widget.id;
     if (_id != null) _load();
+  }
+
+  @override
+  void dispose() {
+    _photoPulse.dispose();
+    for (final c in _c.values) {
+      c.dispose();
+    }
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -451,33 +466,43 @@ class _ProductFormState extends ConsumerState<ProductFormScreen> {
       title: 'Photos',
       icon: Icons.photo_library_outlined,
       subtitle: 'Long-press and drag to reorder. The star marks the cover.',
-      trailing: TextButton.icon(
-        key: const Key('pf-add-photos'),
-        onPressed: _busy ? null : _pick,
-        icon: const Icon(Icons.add_photo_alternate_outlined),
-        label: BusyLabel(busy: _busy, child: const Text('Add')),
+      trailing: ScaleTransition(
+        scale: Tween<double>(begin: 1, end: 1.04).animate(
+          CurvedAnimation(parent: _photoPulse, curve: Curves.easeInOut),
+        ),
+        child: TextButton.icon(
+          key: const Key('pf-add-photos'),
+          onPressed: _busy ? null : _pick,
+          icon: const Icon(Icons.add_photo_alternate_outlined),
+          label: BusyLabel(busy: _busy, child: const Text('Add')),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (_images.isEmpty && _pending.isEmpty)
-            InkWell(
-              onTap: _busy ? null : _pick,
-              borderRadius: BorderRadius.circular(AppSpacing.radius),
-              child: Container(
-                height: 96,
-                decoration: BoxDecoration(
-                  gradient: brandTintGradient,
-                  borderRadius: BorderRadius.circular(AppSpacing.radius),
-                  border: Border.all(color: AppColors.line),
-                ),
-                child: const Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.add_a_photo_outlined, color: AppColors.voltInk),
-                    SizedBox(height: 6),
-                    Text('Add up to $maxImages photos', style: AppText.small),
-                  ],
+            ScaleTransition(
+              scale: Tween<double>(begin: 1, end: 1.03).animate(
+                CurvedAnimation(parent: _photoPulse, curve: Curves.easeInOut),
+              ),
+              child: InkWell(
+                onTap: _busy ? null : _pick,
+                borderRadius: BorderRadius.circular(AppSpacing.radius),
+                child: Container(
+                  height: 96,
+                  decoration: BoxDecoration(
+                    gradient: brandTintGradient,
+                    borderRadius: BorderRadius.circular(AppSpacing.radius),
+                    border: Border.all(color: AppColors.volt.withValues(alpha: 0.45)),
+                  ),
+                  child: const Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.add_a_photo_outlined, color: AppColors.voltInk),
+                      SizedBox(height: 6),
+                      Text('Add up to $maxImages photos', style: AppText.small),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -501,18 +526,40 @@ class _ProductFormState extends ConsumerState<ProductFormScreen> {
             ),
           if (_pending.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.sm),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final f in _pending)
-                  InputChip(
-                    label: Text(f.name, overflow: TextOverflow.ellipsis),
-                    onDeleted: () => setState(() => _pending.remove(f)),
-                  ),
-              ],
+            SizedBox(
+              height: 96,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: [
+                  for (final f in _pending)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: SizedBox.square(
+                        dimension: 96,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(AppSpacing.radius),
+                              child: Image.file(File(f.path), fit: BoxFit.cover),
+                            ),
+                            Positioned(
+                              right: 0,
+                              top: 0,
+                              child: IconButton(
+                                tooltip: 'Remove',
+                                onPressed: _busy ? null : () => setState(() => _pending.remove(f)),
+                                icon: const Icon(Icons.close, color: Colors.white, size: 20),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
-            const Text('These upload when you save.', style: AppText.small),
+            const Text('Photos upload when you save or publish.', style: AppText.small),
           ],
         ],
       ),
