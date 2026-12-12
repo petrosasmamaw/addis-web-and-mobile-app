@@ -39,8 +39,9 @@ List<Widget> brandActions(BuildContext context, {required bool provider}) => [
 ];
 
 class _Promo {
-  const _Promo(this.title, this.text, this.image, this.actions);
+  const _Promo(this.title, this.text, this.image, this.actions, [this.alignment = Alignment.center]);
   final String title, text, image;
+  final Alignment alignment;
 
   /// Buttons on the slide: (label, route); the first is filled accent, the rest glass outline.
   final List<(String, String)> actions;
@@ -100,24 +101,28 @@ class _PromoCarouselState extends State<_PromoCarousel> {
       'Cables, lighting, solar and tools from verified local shops.',
       'assets/promo/promo-supplies.jpg',
       [('Shop now', '/browse')],
+      Alignment(0.4, 0),
     ),
     _Promo(
       'Trusted electricians\nnear you',
       'Filter by skill and contact pros in your area.',
       'assets/promo/promo-electricians.jpg',
       [('Find now', '/electricians')],
+      Alignment(0.62, -0.55),
     ),
     _Promo(
       'Open your shop\nhere',
       'List products, manage stock, and reach buyers nationwide.',
       'assets/promo/promo-shop.jpg',
       [('Register as shop', '/register?role=shop')],
+      Alignment(0.35, -0.35),
     ),
     _Promo(
       'Get hired as an\nelectrician',
       'Show your skills, portfolio and get direct calls from customers.',
       'assets/promo/promo-hire.jpg',
       [('Register as electrician', '/register?role=electrician')],
+      Alignment(0.62, -0.82),
     ),
   ];
   final _pc = PageController();
@@ -161,91 +166,97 @@ class _PromoCarouselState extends State<_PromoCarousel> {
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Image.asset(s.image, fit: BoxFit.cover),
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.centerLeft,
-                          end: Alignment.centerRight,
-                          colors: [
-                            AppColors.ink.withValues(alpha: 0.78),
-                            AppColors.ink.withValues(alpha: 0.28),
-                            Colors.transparent,
-                          ],
-                          stops: const [0, 0.55, 1],
+                child: DecoratedBox(
+                  decoration: const BoxDecoration(color: Color(0xFF0A162E)),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Image.asset(s.image, fit: BoxFit.cover, alignment: s.alignment),
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.centerLeft,
+                            end: Alignment.centerRight,
+                            colors: [
+                              const Color(0xFF0A162E).withValues(alpha: 0.85),
+                              const Color(0xFF0A162E).withValues(alpha: 0.32),
+                              Colors.transparent,
+                            ],
+                            stops: const [0, 0.52, 1],
+                          ),
                         ),
                       ),
-                    ),
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.bottomCenter,
-                          end: Alignment.topCenter,
-                          colors: [AppColors.ink.withValues(alpha: 0.35), Colors.transparent],
-                          stops: const [0, 0.45],
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.bottomCenter,
+                            end: Alignment.topCenter,
+                            colors: [
+                              const Color(0xFF0A162E).withValues(alpha: 0.35),
+                              Colors.transparent,
+                            ],
+                            stops: const [0, 0.45],
+                          ),
                         ),
                       ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          SizedBox(
-                            width: textW,
-                            child: Text(
-                              s.title,
-                              style: const TextStyle(
-                                fontSize: 18,
-                                height: 1.15,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white,
-                                shadows: _promoTextShadow,
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SizedBox(
+                              width: textW,
+                              child: Text(
+                                s.title,
+                                style: const TextStyle(
+                                  fontSize: 18,
+                                  height: 1.15,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                  shadows: _promoTextShadow,
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(height: 5),
-                          SizedBox(
-                            width: textW,
-                            child: Text(
-                              s.text,
-                              maxLines: 2,
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                height: 1.3,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.accent,
-                                shadows: _promoTextShadow,
+                            const SizedBox(height: 5),
+                            SizedBox(
+                              width: textW,
+                              child: Text(
+                                s.text,
+                                maxLines: 2,
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  height: 1.3,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.accent,
+                                  shadows: _promoTextShadow,
+                                ),
                               ),
                             ),
-                          ),
-                          const Spacer(),
-                          Row(
-                            children: [
-                              for (final (j, (label, route)) in s.actions.indexed) ...[
-                                if (j > 0) const SizedBox(width: 8),
-                                Flexible(
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    alignment: Alignment.centerLeft,
-                                    child: _PromoGlassButton(
-                                      label: label,
-                                      primary: j == 0,
-                                      onTap: () =>
-                                          route.startsWith('/register') ? context.push(route) : context.go(route),
+                            const Spacer(),
+                            Row(
+                              children: [
+                                for (final (j, (label, route)) in s.actions.indexed) ...[
+                                  if (j > 0) const SizedBox(width: 8),
+                                  Flexible(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerLeft,
+                                      child: _PromoGlassButton(
+                                        label: label,
+                                        primary: j == 0,
+                                        onTap: () =>
+                                            route.startsWith('/register') ? context.push(route) : context.go(route),
+                                      ),
                                     ),
                                   ),
-                                ),
+                                ],
                               ],
-                            ],
-                          ),
-                        ],
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             );

@@ -11,7 +11,18 @@ import { useDocumentMeta } from '@/lib/format';
 import { useCategoriesQuery, useProductsQuery } from '../api';
 import { ProductGrid } from '../components/ProductGrid';
 
-type Slide = { title: string; text: string; image: string; actions: [string, string][] };
+type Slide = {
+  title: string;
+  text: string;
+  image: string;
+  /** Optional wide-aspect variant used on sm+ screens so subjects fill from the middle to right without head crop. */
+  pcImage?: string;
+  actions: [string, string][];
+  /** Controls desktop width/crop behavior. */
+  framing: 'portrait' | 'scene' | 'wide-pc';
+  /** Mobile crop focal position. */
+  objectPos: string;
+};
 
 /** Same four slides as the app's home banner; swipeable, auto-advances every 5 seconds. */
 function PromoCarousel() {
@@ -25,12 +36,17 @@ function PromoCarousel() {
       ),
       image: '/promo/promo-supplies.jpg',
       actions: [[t('home.shopNow', 'Shop now'), '/products']],
+      framing: 'portrait',
+      objectPos: 'object-[70%_50%]',
     },
     {
       title: t('home.promo2Title', 'Trusted electricians near you'),
       text: t('home.promo2Text', 'Filter by skill and contact pros in your area.'),
       image: '/promo/promo-electricians.jpg',
+      pcImage: '/promo/promo-electricians-pc.jpg',
       actions: [[t('home.findNow', 'Find now'), '/electricians']],
+      framing: 'wide-pc',
+      objectPos: 'object-[76%_12%]',
     },
     {
       title: t('home.promo3Title', 'Open your shop here'),
@@ -40,6 +56,8 @@ function PromoCarousel() {
       ),
       image: '/promo/promo-shop.jpg',
       actions: [[t('home.registerShop', 'Register as shop'), '/register?role=shop']],
+      framing: 'scene',
+      objectPos: 'object-[68%_32%]',
     },
     {
       title: t('home.promo4Title', 'Get hired as an electrician'),
@@ -48,9 +66,12 @@ function PromoCarousel() {
         'Show your skills, portfolio and get direct calls from customers.',
       ),
       image: '/promo/promo-hire.jpg',
+      pcImage: '/promo/promo-hire-pc.jpg',
       actions: [
         [t('home.registerElectrician', 'Register as electrician'), '/register?role=electrician'],
       ],
+      framing: 'wide-pc',
+      objectPos: 'object-[76%_6%]',
     },
   ];
   const ref = useRef<HTMLDivElement>(null);
@@ -87,31 +108,42 @@ function PromoCarousel() {
             key={s.title}
             aria-roledescription="slide"
             aria-label={`${n + 1} / ${slides.length}`}
-            className="relative h-[176px] w-full shrink-0 snap-start overflow-hidden rounded-[20px] sm:h-[190px] md:h-[240px] lg:h-[280px]"
+            className="relative h-[184px] w-full shrink-0 snap-start overflow-hidden rounded-[20px] bg-[#0a162e] sm:h-[210px] md:h-[260px] lg:h-[304px]"
           >
-            <img
-              src={s.image}
-              alt=""
-              className="absolute inset-0 size-full object-cover"
-              loading={n === 0 ? 'eager' : 'lazy'}
+            <picture>
+              {s.pcImage && <source media="(min-width: 640px)" srcSet={s.pcImage} />}
+              <img
+                src={s.image}
+                alt=""
+                className={cn(
+                  'pointer-events-none absolute inset-0 size-full object-cover sm:[mask-image:linear-gradient(to_right,transparent_0%,black_22%)]',
+                  s.objectPos,
+                  s.framing === 'wide-pc'
+                    ? 'sm:left-auto sm:right-0 sm:w-[95%] md:w-[93%] lg:w-[92%] sm:object-[right_15%]'
+                    : s.framing === 'portrait'
+                      ? 'sm:left-auto sm:right-0 sm:h-full sm:w-auto sm:max-w-none sm:object-contain sm:object-right'
+                      : 'sm:left-auto sm:right-0 sm:w-[74%] md:w-[70%] lg:w-[66%] sm:object-[right_32%]',
+                )}
+                loading={n === 0 ? 'eager' : 'lazy'}
+              />
+            </picture>
+            <div
+              aria-hidden
+              className="absolute inset-0 bg-gradient-to-r from-[#0a162e]/85 via-[#0a162e]/35 via-42% to-transparent sm:from-[#0a162e] sm:via-[#0a162e]/48 sm:via-40% sm:to-transparent"
             />
             <div
               aria-hidden
-              className="absolute inset-0 bg-gradient-to-r from-ink/80 via-ink/30 to-transparent"
+              className="absolute inset-0 bg-gradient-to-t from-[#0a162e]/35 via-transparent to-transparent"
             />
-            <div
-              aria-hidden
-              className="absolute inset-0 bg-gradient-to-t from-ink/35 via-transparent to-transparent"
-            />
-            <div className="relative flex h-full flex-col p-4 pl-[18px] sm:max-w-md sm:p-6 md:max-w-xl md:p-10 lg:max-w-2xl lg:p-12">
+            <div className="relative flex h-full flex-col p-4 pl-[18px] sm:max-w-md sm:p-5 md:max-w-lg md:px-9 md:py-7 lg:max-w-[580px] lg:px-11 lg:py-8">
               <h2
-                className="max-w-[14ch] text-[18px] leading-[1.15] font-extrabold text-white drop-shadow-[0_1px_10px_rgba(16,29,73,0.65)] md:text-[2rem] lg:text-[2.5rem]"
+                className="max-w-[15ch] text-[18px] leading-[1.14] font-extrabold text-white drop-shadow-[0_1px_10px_rgba(16,29,73,0.65)] sm:max-w-[17ch] md:max-w-[18ch] md:text-[1.875rem] lg:text-[2.375rem]"
                 style={{ textShadow: '0 2px 18px rgba(16,29,73,0.55)' }}
               >
                 {s.title}
               </h2>
               <p
-                className="mt-1.5 max-w-[28ch] line-clamp-2 text-[11.5px] font-semibold leading-snug text-accent sm:text-[12px] md:mt-3 md:max-w-md md:text-body md:font-normal md:text-white"
+                className="mt-1.5 max-w-[26ch] line-clamp-2 text-[11.5px] font-semibold leading-snug text-accent sm:text-[12px] md:mt-2.5 md:max-w-[38ch] md:text-body md:font-normal md:text-white/90"
                 style={{ textShadow: '0 1px 10px rgba(16,29,73,0.65)' }}
               >
                 {s.text}
