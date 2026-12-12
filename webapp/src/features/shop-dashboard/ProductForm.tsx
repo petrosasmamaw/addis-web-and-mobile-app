@@ -187,8 +187,14 @@ function ProductForm({ product }: { product?: OwnProduct }) {
       }
     });
 
+  const publishFlow = !product || product.status === 'draft';
+
   return (
-    <form noValidate onSubmit={(e) => void save()(e)} className="pb-24">
+    <form
+      noValidate
+      onSubmit={publishFlow ? save('published') : save()}
+      className="pb-4 max-md:pb-[72px]"
+    >
       <Breadcrumbs
         items={[
           { label: t('dash.products'), to: '/dashboard/products' },
@@ -307,7 +313,7 @@ function ProductForm({ product }: { product?: OwnProduct }) {
         </div>
 
         <div className="flex flex-col gap-5">
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-1">
+          <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end lg:grid-cols-1 lg:items-stretch">
             <FormField label={t('pf.price')} error={fe.price?.message}>
               {(a) => (
                 <Input
@@ -319,9 +325,11 @@ function ProductForm({ product }: { product?: OwnProduct }) {
                 />
               )}
             </FormField>
-            <div className="self-end pb-2 lg:pb-0">
-              <Checkbox label={t('product.negotiable')} {...register('isNegotiable')} />
-            </div>
+            <Checkbox
+              label={t('product.negotiable')}
+              className="sm:mb-2.5 lg:mb-0"
+              {...register('isNegotiable')}
+            />
           </div>
           <FormField label={t('product.condition')} error={fe.condition?.message}>
             {(a) => (
@@ -365,16 +373,22 @@ function ProductForm({ product }: { product?: OwnProduct }) {
         </div>
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 backdrop-blur md:left-60">
-        <div className="flex items-center justify-end gap-2 px-4 py-3 md:px-8">
+      <div
+        className={cn(
+          'sticky z-20 -mx-4 mt-10 border-t border-line bg-surface/95 py-3 backdrop-blur supports-[backdrop-filter]:bg-surface/80 md:-mx-8',
+          'bottom-0 max-md:bottom-[66px]',
+        )}
+      >
+        <div className="flex flex-wrap items-center justify-end gap-2 px-4 md:px-8">
           {formState.isDirty && (
             <span className="mr-auto text-small text-muted">{t('pf.unsaved')}</span>
           )}
           <Link to="/dashboard/products" className="px-3 text-small text-ink-soft hover:underline">
             {t('common.cancel')}
           </Link>
-          {(!product || product.status === 'draft') && (
+          {publishFlow && (
             <Button
+              type="button"
               variant="secondary"
               loading={formState.isSubmitting}
               onClick={() => void save('draft')()}
@@ -382,13 +396,13 @@ function ProductForm({ product }: { product?: OwnProduct }) {
               {t('pf.saveDraft')}
             </Button>
           )}
-          {product && product.status !== 'draft' ? (
+          {publishFlow ? (
             <Button type="submit" loading={formState.isSubmitting}>
-              {t('pf.save')}
+              {t('pf.publish')}
             </Button>
           ) : (
-            <Button loading={formState.isSubmitting} onClick={() => void save('published')()}>
-              {t('pf.publish')}
+            <Button type="submit" loading={formState.isSubmitting}>
+              {t('pf.save')}
             </Button>
           )}
         </div>

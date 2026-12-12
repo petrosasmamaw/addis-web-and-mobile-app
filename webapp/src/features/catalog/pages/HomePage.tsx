@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { pageX } from '@/components/layout/PublicShell';
-import { categoryIcon, cn, IconTile, SectionTitle, Skeleton } from '@/components/ui';
+import { categoryIcon, cn, ErrorState, IconTile, SectionTitle, Skeleton } from '@/components/ui';
 import { ElectricianTile } from '@/features/electricians/components';
 import { useElectriciansQuery } from '@/features/electricians/api';
 import { errorMessage } from '@/lib/errors';
@@ -162,6 +162,13 @@ function ElectriciansRow() {
   const pros = useElectriciansQuery({ page: 1, limit: 10, available: true });
   const ref = useRef<HTMLDivElement>(null);
   const items = pros.data?.items ?? [];
+  if (pros.isError) {
+    return (
+      <section className={cn(pageX, 'pt-5 md:pt-10')}>
+        <ErrorState message={errorMessage(pros.error)} onRetry={pros.refetch} />
+      </section>
+    );
+  }
   if (!pros.isLoading && !items.length) return null;
   const scroll = (dir: 1 | -1) =>
     ref.current?.scrollBy({ left: dir * ref.current.clientWidth * 0.8, behavior: 'smooth' });
@@ -233,11 +240,16 @@ export function HomePage() {
           {t('home.categories')}
         </SectionTitle>
         <div className="-mx-4 mt-3 flex gap-2.5 overflow-x-auto px-4 pb-2 [scrollbar-width:none] md:mx-0 md:mt-5 md:grid md:grid-cols-[repeat(auto-fill,minmax(112px,1fr))] md:gap-3 md:px-0 [&::-webkit-scrollbar]:hidden">
-          {cats.isLoading
-            ? Array.from({ length: 6 }, (_, i) => (
-                <Skeleton key={i} className="h-[112px] w-[100px] shrink-0 rounded-[14px]" />
-              ))
-            : roots.map((c) => (
+          {cats.isError ? (
+            <div className="col-span-full">
+              <ErrorState message={errorMessage(cats.error)} onRetry={cats.refetch} />
+            </div>
+          ) : cats.isLoading ? (
+            Array.from({ length: 6 }, (_, i) => (
+              <Skeleton key={i} className="h-[112px] w-[100px] shrink-0 rounded-[14px]" />
+            ))
+          ) : (
+            roots.map((c) => (
                 <IconTile
                   key={c.slug}
                   icon={categoryIcon(c.icon)}
@@ -246,7 +258,8 @@ export function HomePage() {
                   to={`/products?category=${c.slug}`}
                   className="md:w-auto"
                 />
-              ))}
+              ))
+          )}
         </div>
       </section>
 

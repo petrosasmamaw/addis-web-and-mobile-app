@@ -1,5 +1,5 @@
 import type { BaseQueryFn, FetchArgs, FetchBaseQueryError } from '@reduxjs/toolkit/query';
-import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
+import { createApi, fetchBaseQuery, retry } from '@reduxjs/toolkit/query/react';
 import { loggedOut, sessionSet } from '@/features/auth/slice';
 import { env } from './env';
 import type { Paged, Session } from './types';
@@ -82,10 +82,19 @@ const baseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> =
   return res;
 };
 
+const baseQueryWithRetry = retry(baseQuery, {
+  maxRetries: 2,
+  retryCondition: (error, _args, { attempt }) => {
+    if (attempt > 2) return false;
+    const status = error.status;
+    return status === 'FETCH_ERROR' || status === 500 || status === 503;
+  },
+});
+
 /** Single RTK Query API. Features add endpoints with `api.injectEndpoints` in their own api.ts. */
 export const api = createApi({
   reducerPath: 'api',
-  baseQuery,
+  baseQuery: baseQueryWithRetry,
   tagTypes: [
     'Me',
     'Product',

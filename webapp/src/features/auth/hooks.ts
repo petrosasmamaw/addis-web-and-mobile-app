@@ -19,14 +19,24 @@ function hasSessionHint() {
 
 function restore(): Promise<Session | null> {
   if (!boot && !hasSessionHint()) boot = Promise.resolve(null);
-  boot ??= fetch(`${env.apiUrl}/auth/refresh`, {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: '{}',
-  })
-    .then(async (r) => (r.ok ? ((await r.json()) as { data: Session }).data : null))
-    .catch(() => null);
+  boot ??= (async () => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 15_000);
+    try {
+      const r = await fetch(`${env.apiUrl}/auth/refresh`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+        signal: ctrl.signal,
+      });
+      return r.ok ? ((await r.json()) as { data: Session }).data : null;
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  })();
   return boot;
 }
 

@@ -52,6 +52,21 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
   if (e.code === '23505') return fail(res, 409, 'CONFLICT', 'This record already exists');
   if (e.code === '22P02') return fail(res, 404, 'NOT_FOUND', 'Resource not found'); // bad uuid
 
+  const msg = (err as Error)?.message ?? '';
+  if (
+    e.code === 'ETIMEDOUT' ||
+    e.code === 'ECONNRESET' ||
+    msg.includes('connection timeout') ||
+    msg.includes('Connection terminated')
+  ) {
+    return fail(
+      res,
+      503,
+      'SERVICE_UNAVAILABLE',
+      isProd ? 'Database is temporarily unavailable' : msg || 'Database connection failed',
+    );
+  }
+
   // Full error (with stack) goes to the log only, tagged with the request ID.
   console.error(`[${res.locals.requestId ?? '-'}] ${req.method} ${req.originalUrl}`, err);
   return fail(

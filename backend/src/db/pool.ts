@@ -4,11 +4,20 @@ import { config } from '../config/env.js';
 // int8 (COUNT(*), bigserial) -> number. Safe for our sizes. numeric (prices) stays a string on purpose.
 pg.types.setTypeParser(20, (v) => Number(v));
 
+const isLocalDb = /@localhost:|@127\.0\.0\.1:/.test(config.DATABASE_URL);
+const poolSsl = isLocalDb
+  ? undefined
+  : config.DATABASE_URL.includes('sslmode=disable')
+    ? undefined
+    : { rejectUnauthorized: true };
+
 export const pool = new pg.Pool({
   connectionString: config.DATABASE_URL,
-  max: 10,
+  max: config.NODE_ENV === 'development' ? 5 : 10,
   idleTimeoutMillis: 30_000,
-  connectionTimeoutMillis: 10_000,
+  connectionTimeoutMillis: config.NODE_ENV === 'development' ? 20_000 : 10_000,
+  keepAlive: true,
+  ssl: poolSsl,
 });
 
 pool.on('error', (err) => {

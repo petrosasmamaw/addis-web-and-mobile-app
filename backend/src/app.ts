@@ -43,9 +43,20 @@ export function createApp() {
       crossOriginResourcePolicy: { policy: 'cross-origin' },
     }),
   );
+  const corsAllowList = new Set(config.CLIENT_URLS);
+  if (config.NODE_ENV === 'development') {
+    for (const o of [
+      'http://localhost:5173',
+      'http://127.0.0.1:5173',
+      'http://localhost:8080',
+      'http://127.0.0.1:8080',
+    ]) {
+      corsAllowList.add(o);
+    }
+  }
   app.use(
     cors({
-      origin: (origin, cb) => cb(null, !origin || config.CLIENT_URLS.includes(origin)),
+      origin: (origin, cb) => cb(null, !origin || corsAllowList.has(origin)),
       credentials: true,
     }),
   );
