@@ -157,6 +157,12 @@ export async function upload<T>(
     () => store.getState().auth.accessToken,
     onProgress,
   );
+  const productId = /^\/shop\/products\/([^/]+)\/images$/.exec(path)?.[1];
+  if (productId && data && typeof data === 'object' && 'images' in data) {
+    store.dispatch(
+      dashApi.util.upsertQueryData('ownProduct', productId, data as unknown as OwnProduct),
+    );
+  }
   store.dispatch(api.util.invalidateTags(tags));
   return data;
 }

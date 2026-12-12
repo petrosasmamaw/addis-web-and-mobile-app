@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowLeft, ArrowRight, ImagePlus, Loader2, Plus, Star, Trash2, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -140,6 +140,7 @@ function ProductForm({ product }: { product?: OwnProduct }) {
   const [banner, setBanner] = useState<string | null>(null);
   const [pendingPhotos, setPendingPhotos] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const { register, control, handleSubmit, setError, formState, reset } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: toValues(product),
@@ -171,12 +172,14 @@ function ProductForm({ product }: { product?: OwnProduct }) {
           const p = await create(body).unwrap();
           if (pendingPhotos.length) {
             setUploading(true);
+            setUploadProgress(0);
             try {
               await upload(
                 `/shop/products/${p.id}/images`,
                 'images',
                 pendingPhotos,
                 ['OwnProduct', 'Product'],
+                setUploadProgress,
               );
               setPendingPhotos([]);
               toast(t('pf.created'), 'success');
@@ -185,6 +188,7 @@ function ProductForm({ product }: { product?: OwnProduct }) {
               toast(t('pf.createdAddPhotos'), 'success');
             } finally {
               setUploading(false);
+              setUploadProgress(null);
             }
           } else {
             toast(t('pf.createdAddPhotos'), 'success');
@@ -386,17 +390,20 @@ function ProductForm({ product }: { product?: OwnProduct }) {
               {(a) => <Input {...a} {...register('warrantyMonths')} inputMode="numeric" />}
             </FormField>
           </div>
-          {product ? (
-            <ImageManager product={product} />
-          ) : (
-            <PendingPhotoManager
-              files={pendingPhotos}
-              onChange={setPendingPhotos}
-              disabled={busy}
-            />
-          )}
         </div>
       </div>
+
+      {product ? (
+        <ImageManager product={product} />
+      ) : (
+        <PendingPhotoManager
+          files={pendingPhotos}
+          onChange={setPendingPhotos}
+          disabled={busy}
+          uploading={uploading}
+          progress={uploadProgress}
+        />
+      )}
 
       <div
         className={cn(
@@ -456,38 +463,94 @@ function filterImageFiles(
   return files;
 }
 
+function UploadingStatus({
+  progress,
+  className,
+}: {
+  progress: number | null;
+  className?: string;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div
+      className={cn(
+        'flex w-full flex-col items-center justify-center gap-3 rounded-control border border-dashed border-volt bg-volt-tint/25 px-4 py-8 text-small text-ink',
+        className,
+      )}
+      role="status"
+      aria-live="polite"
+    >
+      <Loader2 size={28} strokeWidth={1.75} className="animate-spin text-volt-ink" aria-hidden />
+      <p className="font-medium">
+        {t('pf.uploading')}
+        {progress !== null ? `… ${progress}%` : '…'}
+      </p>
+      {progress !== null && (
+        <div
+          className="h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-canvas"
+          role="progressbar"
+          aria-valuenow={progress}
+          aria-valuemin={0}
+          aria-valuemax={100}
+        >
+          <div className="h-full bg-volt transition-[width]" style={{ width: `${progress}%` }} />
+        </div>
+      )}
+    </div>
+  );
+}
+
 function UploadAddButton({
   label,
   progress,
   disabled,
   onClick,
   className,
+  variant = 'tile',
 }: {
   label: string;
   progress: number | null;
   disabled?: boolean;
   onClick: () => void;
   className?: string;
+  variant?: 'tile' | 'bar';
 }) {
   const idle = progress === null && !disabled;
+  if (progress !== null) return <UploadingStatus progress={progress} className={className} />;
+
+  const icon = (
+    <ImagePlus
+      size={variant === 'bar' ? 28 : 22}
+      strokeWidth={1.75}
+      className={cn(idle && 'animate-[upload-icon-bob_2.2s_ease-in-out_infinite]')}
+    />
+  );
+
   return (
     <button
       type="button"
       onClick={onClick}
-      disabled={disabled || progress !== null}
+      disabled={disabled}
       className={cn(
-        'flex aspect-square w-full flex-col items-center justify-center gap-1.5 rounded-control border border-dashed border-line bg-canvas text-small text-muted transition-colors hover:border-ink hover:text-ink',
+        'rounded-control border border-dashed border-line bg-canvas text-small text-muted transition-colors hover:border-ink hover:text-ink',
+        variant === 'bar'
+          ? 'flex min-h-[min(42vw,168px)] w-full flex-col items-center justify-center gap-2 px-4 py-8'
+          : 'flex aspect-square w-full flex-col items-center justify-center gap-1.5',
         idle && 'animate-[upload-glow_2.2s_ease-in-out_infinite]',
         className,
       )}
     >
-      <ImagePlus
-        size={22}
-        strokeWidth={1.75}
-        className={cn(idle && 'animate-[upload-icon-bob_2.2s_ease-in-out_infinite]')}
-      />
-      <span>{progress !== null ? `${progress}%` : label}</span>
+      {icon}
+      <span>{label}</span>
     </button>
+  );
+}
+
+function PhotoSection({ children }: { children: ReactNode }) {
+  return (
+    <section className="mt-10 w-full border-t border-line pt-8">
+      <div className="w-full rounded-card border border-line bg-canvas/30 p-4 md:p-6">{children}</div>
+    </section>
   );
 }
 
@@ -495,10 +558,14 @@ function PendingPhotoManager({
   files,
   onChange,
   disabled,
+  uploading,
+  progress,
 }: {
   files: File[];
   onChange: (f: File[]) => void;
   disabled?: boolean;
+  uploading?: boolean;
+  progress: number | null;
 }) {
   const { t } = useTranslation();
   const toast = useToast();
@@ -518,49 +585,71 @@ function PendingPhotoManager({
     if (picked.length) onChange([...files, ...picked]);
   };
 
+  const showBar = files.length === 0 && !uploading;
+
   return (
-    <fieldset>
-      <legend className="text-label text-ink">{t('pf.photos')}</legend>
-      <p className="text-small text-muted">{t('pf.photosHint', { n: MAX_IMAGES, mb: MAX_MB })}</p>
-      <p className="mt-1 text-small text-muted">{t('pf.photosPendingHint')}</p>
-      <ul className="mt-3 grid grid-cols-3 gap-2">
-        {previews.map(({ file, url }) => (
-          <li
-            key={`${file.name}-${file.size}-${file.lastModified}`}
-            className="relative aspect-square overflow-hidden rounded-control bg-canvas ring-2 ring-volt/30"
-          >
-            <img src={url} alt="" className="size-full object-cover" />
-            <button
-              type="button"
-              aria-label={t('pf.deletePhoto')}
-              className="absolute top-1 right-1 rounded-full bg-ink/75 p-1 text-white"
-              disabled={disabled}
-              onClick={() => onChange(files.filter((f) => f !== file))}
-            >
-              <X size={14} />
-            </button>
-          </li>
-        ))}
-        {left > 0 && (
-          <li>
+    <PhotoSection>
+      <fieldset className="min-w-0" disabled={disabled || uploading}>
+        <legend className="text-label text-ink">{t('pf.photos')}</legend>
+        <p className="mt-1 text-small text-muted">{t('pf.photosHint', { n: MAX_IMAGES, mb: MAX_MB })}</p>
+        <p className="mt-1 text-small text-muted">{t('pf.photosPendingHint')}</p>
+        {uploading && progress !== null && (
+          <div className="mt-4">
+            <UploadingStatus progress={progress} />
+          </div>
+        )}
+        {showBar && (
+          <div className="mt-4">
             <UploadAddButton
               label={t('pf.addPhotos')}
               progress={null}
+              variant="bar"
               disabled={disabled}
               onClick={() => input.current?.click()}
             />
-          </li>
+          </div>
         )}
-      </ul>
-      <input
-        ref={input}
-        type="file"
-        accept="image/jpeg,image/png,image/webp"
-        multiple
-        hidden
-        onChange={(e) => onFiles(e.target.files)}
-      />
-    </fieldset>
+        {previews.length > 0 && (
+          <ul className="mt-4 grid w-full grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+            {previews.map(({ file, url }) => (
+              <li
+                key={`${file.name}-${file.size}-${file.lastModified}`}
+                className="relative aspect-square overflow-hidden rounded-control bg-canvas ring-2 ring-volt/30"
+              >
+                <img src={url} alt="" className="size-full object-cover" />
+                <button
+                  type="button"
+                  aria-label={t('pf.deletePhoto')}
+                  className="absolute top-1.5 right-1.5 rounded-full bg-ink/75 p-1 text-white"
+                  disabled={disabled || uploading}
+                  onClick={() => onChange(files.filter((f) => f !== file))}
+                >
+                  <X size={14} />
+                </button>
+              </li>
+            ))}
+            {left > 0 && !uploading && (
+              <li>
+                <UploadAddButton
+                  label={t('pf.addPhotos')}
+                  progress={null}
+                  disabled={disabled}
+                  onClick={() => input.current?.click()}
+                />
+              </li>
+            )}
+          </ul>
+        )}
+        <input
+          ref={input}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          multiple
+          hidden
+          onChange={(e) => onFiles(e.target.files)}
+        />
+      </fieldset>
+    </PhotoSection>
   );
 }
 
@@ -581,7 +670,7 @@ function ImageManager({ product }: { product: OwnProduct }) {
     if (!files.length) return;
     setProgress(0);
     try {
-      await upload(
+      await upload<OwnProduct>(
         `/shop/products/${product.id}/images`,
         'images',
         files,
@@ -615,11 +704,30 @@ function ImageManager({ product }: { product: OwnProduct }) {
     void persist(next);
   };
 
+  const showBar = images.length === 0 && progress === null;
+
   return (
-    <fieldset>
-      <legend className="text-label text-ink">{t('pf.photos')}</legend>
-      <p className="text-small text-muted">{t('pf.photosHint', { n: MAX_IMAGES, mb: MAX_MB })}</p>
-      <ul className="mt-3 grid grid-cols-3 gap-2">
+    <PhotoSection>
+      <fieldset className="min-w-0">
+        <legend className="text-label text-ink">{t('pf.photos')}</legend>
+        <p className="mt-1 text-small text-muted">{t('pf.photosHint', { n: MAX_IMAGES, mb: MAX_MB })}</p>
+        {progress !== null && (
+          <div className="mt-4">
+            <UploadingStatus progress={progress} />
+          </div>
+        )}
+        {showBar && left > 0 && (
+          <div className="mt-4">
+            <UploadAddButton
+              label={t('pf.addPhotos')}
+              progress={null}
+              variant="bar"
+              onClick={() => input.current?.click()}
+            />
+          </div>
+        )}
+        {(images.length > 0 || progress !== null) && (
+        <ul className="mt-4 grid w-full grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
         {images.map((img, i) => (
           <li
             key={img.id}
@@ -693,28 +801,17 @@ function ImageManager({ product }: { product: OwnProduct }) {
             </div>
           </li>
         ))}
-        {left > 0 && (
+        {left > 0 && progress === null && (
           <li>
             <UploadAddButton
               label={t('pf.addPhotos')}
-              progress={progress}
+              progress={null}
               onClick={() => input.current?.click()}
             />
           </li>
         )}
       </ul>
-      {progress !== null && (
-        <div
-          className="mt-2 h-1 overflow-hidden rounded-full bg-canvas"
-          role="progressbar"
-          aria-valuenow={progress}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-label={t('pf.uploading')}
-        >
-          <div className="h-full bg-ink transition-[width]" style={{ width: `${progress}%` }} />
-        </div>
-      )}
+        )}
       <input
         ref={input}
         type="file"
@@ -724,5 +821,6 @@ function ImageManager({ product }: { product: OwnProduct }) {
         onChange={(e) => void onFiles(e.target.files)}
       />
     </fieldset>
+    </PhotoSection>
   );
 }

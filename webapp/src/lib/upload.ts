@@ -1,15 +1,21 @@
+import { store } from '@/app/store';
+import { sessionSet } from '@/features/auth/slice';
+import { refreshSessionOnce, WEB_CLIENT_HEADER } from '@/features/auth/sessionRefresh';
 import { env } from './env';
 
 export interface UploadError {
-  status: number;
-  data: unknown;
+  status: number | 'FETCH_ERROR';
+  data?: unknown;
+  error?: string;
 }
 
-/**
- * Multipart upload with progress (fetch has no upload progress). Resolves to the unwrapped `data`.
- * `getToken` is read at send time so a token refreshed meanwhile is used.
- */
-export function uploadFiles<T>(
+function apiUrl(path: string) {
+  const base = env.apiUrl.replace(/\/$/, '');
+  const p = path.startsWith('/') ? path : `/${path}`;
+  return `${base}${p}`;
+}
+
+function xhrUpload<T>(
   path: string,
   field: string,
   files: File[],
@@ -22,8 +28,9 @@ export function uploadFiles<T>(
     Object.entries(fields ?? {}).forEach(([k, v]) => fd.append(k, v));
     files.forEach((f) => fd.append(field, f));
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', env.apiUrl + path);
+    xhr.open('POST', apiUrl(path));
     xhr.withCredentials = true;
+    xhr.setRequestHeader('X-Client', WEB_CLIENT_HEADER);
     const token = getToken();
     if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
     xhr.upload.onprogress = (e) =>
@@ -35,10 +42,52 @@ export function uploadFiles<T>(
       } catch {
         /* non-JSON */
       }
-      if (xhr.status >= 200 && xhr.status < 300) resolve((body as { data: T }).data);
-      else reject({ status: xhr.status, data: body } satisfies UploadError);
+      if (xhr.status >= 200 && xhr.status < 300) {
+        const data = (body as { data?: T })?.data;
+        if (data === undefined) {
+          reject({ status: xhr.status, data: body } satisfies UploadError);
+          return;
+        }
+        resolve(data);
+        return;
+      }
+      reject({ status: xhr.status, data: body } satisfies UploadError);
     };
-    xhr.onerror = () => reject({ status: 'FETCH_ERROR', error: 'Network error' });
+    xhr.onerror = () => reject({ status: 'FETCH_ERROR', error: 'Network error' } satisfies UploadError);
     xhr.send(fd);
   });
+}
+
+/**
+ * Multipart upload with progress (fetch has no upload progress). Resolves to the unwrapped `data`.
+ * Retries once after refresh on 401, same as RTK base query.
+ */
+export async function uploadFiles<T>(
+  path: string,
+  field: string,
+  files: File[],
+  getToken: () => string | null,
+  onProgress?: (pct: number) => void,
+  fields?: Record<string, string>,
+): Promise<T> {
+  try {
+    return await xhrUpload<T>(path, field, files, getToken, onProgress, fields);
+  } catch (err) {
+    const e = err as UploadError;
+    if (e.status === 401 && getToken()) {
+      const session = await refreshSessionOnce();
+      if (session) {
+        store.dispatch(sessionSet(session));
+        return xhrUpload<T>(
+          path,
+          field,
+          files,
+          () => session.accessToken,
+          onProgress,
+          fields,
+        );
+      }
+    }
+    throw err;
+  }
 }

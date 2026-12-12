@@ -242,6 +242,7 @@ class _ProductFormState extends ConsumerState<ProductFormScreen> with SingleTick
   String? _id;
   bool _loading = false;
   bool _busy = false;
+  bool _photoUploading = false;
   Object? _loadError;
   Map<String, String> _fieldErrors = {};
 
@@ -327,8 +328,10 @@ class _ProductFormState extends ConsumerState<ProductFormScreen> with SingleTick
         await _repo.update(_id!, body);
       }
       if (_pending.isNotEmpty) {
+        if (mounted) setState(() => _photoUploading = true);
         await _repo.uploadImages(_id!, List.of(_pending));
         _pending.clear();
+        _images = (await _repo.product(_id!)).images;
       }
       if (mounted) {
         showSnack(context, 'Product saved');
@@ -340,7 +343,12 @@ class _ProductFormState extends ConsumerState<ProductFormScreen> with SingleTick
       setState(() => _fieldErrors = ex.fields);
       showSnack(context, ex.message, error: true);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _photoUploading = false;
+        });
+      }
     }
   }
 
@@ -351,10 +359,24 @@ class _ProductFormState extends ConsumerState<ProductFormScreen> with SingleTick
     if (files.isEmpty) return;
     final picked = [for (final f in files.take(room)) (path: f.path, name: f.name)];
     if (_id == null) return setState(() => _pending.addAll(picked));
-    await _guard(() async {
-      await _repo.uploadImages(_id!, picked);
-      _images = (await _repo.product(_id!)).images;
+    setState(() {
+      _busy = true;
+      _photoUploading = true;
     });
+    try {
+      await _repo.uploadImages(_id!, picked);
+      final refreshed = await _repo.product(_id!);
+      if (mounted) setState(() => _images = refreshed.images);
+    } catch (e) {
+      if (mounted) showSnack(context, AppException.from(e).message, error: true);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _photoUploading = false;
+        });
+      }
+    }
   }
 
   Future<void> _guard(Future<void> Function() fn) async {
@@ -422,6 +444,24 @@ class _ProductFormState extends ConsumerState<ProductFormScreen> with SingleTick
         ),
       );
 
+  Widget _photoUploadingBanner() => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl, horizontal: AppSpacing.lg),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppSpacing.radius),
+          border: Border.all(color: AppColors.volt.withValues(alpha: 0.5)),
+          color: AppColors.voltTint.withValues(alpha: 0.35),
+        ),
+        child: const Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)),
+            SizedBox(width: AppSpacing.md),
+            Text('Uploading…', style: AppText.label),
+          ],
+        ),
+      );
+
   Widget _photos() {
     final tiles = <Widget>[
       for (final img in _images)
@@ -462,25 +502,30 @@ class _ProductFormState extends ConsumerState<ProductFormScreen> with SingleTick
           ),
         ),
     ];
+    final hasAny = _images.isNotEmpty || _pending.isNotEmpty;
     return SectionCard(
       title: 'Photos',
       icon: Icons.photo_library_outlined,
       subtitle: 'Long-press and drag to reorder. The star marks the cover.',
-      trailing: ScaleTransition(
-        scale: Tween<double>(begin: 1, end: 1.04).animate(
-          CurvedAnimation(parent: _photoPulse, curve: Curves.easeInOut),
-        ),
-        child: TextButton.icon(
-          key: const Key('pf-add-photos'),
-          onPressed: _busy ? null : _pick,
-          icon: const Icon(Icons.add_photo_alternate_outlined),
-          label: BusyLabel(busy: _busy, child: const Text('Add')),
-        ),
-      ),
+      trailing: hasAny
+          ? ScaleTransition(
+              scale: Tween<double>(begin: 1, end: 1.04).animate(
+                CurvedAnimation(parent: _photoPulse, curve: Curves.easeInOut),
+              ),
+              child: TextButton.icon(
+                key: const Key('pf-add-photos'),
+                onPressed: _busy ? null : _pick,
+                icon: const Icon(Icons.add_photo_alternate_outlined),
+                label: BusyLabel(busy: _busy, child: const Text('Add')),
+              ),
+            )
+          : null,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (_images.isEmpty && _pending.isEmpty)
+          if (_photoUploading) _photoUploadingBanner(),
+          if (_photoUploading) const SizedBox(height: AppSpacing.sm),
+          if (_images.isEmpty && _pending.isEmpty && !_photoUploading)
             ScaleTransition(
               scale: Tween<double>(begin: 1, end: 1.03).animate(
                 CurvedAnimation(parent: _photoPulse, curve: Curves.easeInOut),
@@ -489,7 +534,8 @@ class _ProductFormState extends ConsumerState<ProductFormScreen> with SingleTick
                 onTap: _busy ? null : _pick,
                 borderRadius: BorderRadius.circular(AppSpacing.radius),
                 child: Container(
-                  height: 96,
+                  width: double.infinity,
+                  height: 140,
                   decoration: BoxDecoration(
                     gradient: brandTintGradient,
                     borderRadius: BorderRadius.circular(AppSpacing.radius),
@@ -498,9 +544,9 @@ class _ProductFormState extends ConsumerState<ProductFormScreen> with SingleTick
                   child: const Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.add_a_photo_outlined, color: AppColors.voltInk),
-                      SizedBox(height: 6),
-                      Text('Add up to $maxImages photos', style: AppText.small),
+                      Icon(Icons.add_a_photo_outlined, color: AppColors.voltInk, size: 32),
+                      SizedBox(height: 8),
+                      Text('Tap to add up to $maxImages photos', style: AppText.small),
                     ],
                   ),
                 ),
@@ -591,7 +637,6 @@ class _ProductFormState extends ConsumerState<ProductFormScreen> with SingleTick
                 child: ListView(
                   padding: const EdgeInsets.all(AppSpacing.lg),
                   children: [
-                    _photos(),
                     SectionCard(
                       title: 'Basics',
                       icon: Icons.sell_outlined,
@@ -711,6 +756,8 @@ class _ProductFormState extends ConsumerState<ProductFormScreen> with SingleTick
                         onChanged: (v) => setState(() => _publish = v),
                       ),
                     ),
+                    const SizedBox(height: AppSpacing.md),
+                    _photos(),
                     const SizedBox(height: AppSpacing.lg),
                   ],
                 ),
