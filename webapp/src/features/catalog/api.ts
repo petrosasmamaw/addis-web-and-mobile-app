@@ -1,5 +1,7 @@
+import type { AppDispatch } from '@/app/store';
 import { api, cleanParams } from '@/lib/api';
 import type { Category, Paged, ProductCard, ShopSummary } from '@/lib/types';
+import { electriciansApi } from '../electricians/api';
 import type { CatalogFilters } from './filters';
 
 const catalogApi = api.injectEndpoints({
@@ -11,7 +13,14 @@ const catalogApi = api.injectEndpoints({
     }),
     products: b.query<Paged<ProductCard>, Partial<CatalogFilters> & { limit?: number }>({
       query: (f) => ({ url: '/products', params: cleanParams(f) }),
-      providesTags: ['Product'],
+      providesTags: (result) =>
+        result?.items
+          ? [
+              ...result.items.map((p) => ({ type: 'Product' as const, id: p.id })),
+              { type: 'Product' as const, id: 'LIST' },
+            ]
+          : [{ type: 'Product' as const, id: 'LIST' }],
+      keepUnusedDataFor: 180,
     }),
     brands: b.query<{ name: string; count: number }[], Partial<CatalogFilters>>({
       query: ({ brand: _b, page: _p, sort: _s, ...f }) => ({
@@ -39,3 +48,9 @@ export const {
   useShopQuery,
   useShopProductsQuery,
 } = catalogApi;
+
+/** Warm stable catalog data right after auth boot (categories + skills). */
+export function prefetchHomeCatalog(dispatch: AppDispatch) {
+  void dispatch(catalogApi.endpoints.categories.initiate(undefined, { subscribe: false }));
+  void dispatch(electriciansApi.endpoints.skills.initiate(undefined, { subscribe: false }));
+}

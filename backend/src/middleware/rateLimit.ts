@@ -21,10 +21,13 @@ export const apiLimiter = limiter(config.RATE_LIMIT_MAX);
 /** Login and register: much stricter, against password guessing. */
 export const authLimiter = limiter(config.AUTH_RATE_LIMIT_MAX);
 
+/** Refresh token rotation: tighter than generic API traffic. */
+export const refreshLimiter = limiter(Math.min(config.AUTH_RATE_LIMIT_MAX * 2, 40));
+
 /** Contact reveal: 60 per hour per logged-in user (runs after requireAuth). */
 export const contactLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
-  limit: 300,
+  limit: 60,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   keyGenerator: (req) => `contact:${req.user?.id ?? ipKeyGenerator(req.ip ?? '')}`,

@@ -1,5 +1,6 @@
 import type { BaseQueryFn, FetchArgs, FetchBaseQueryError } from '@reduxjs/toolkit/query';
 import { createApi, fetchBaseQuery, retry } from '@reduxjs/toolkit/query/react';
+import { awaitRefreshInFlight, refreshSessionOnce, WEB_CLIENT_HEADER } from '@/features/auth/sessionRefresh';
 import { loggedOut, sessionSet } from '@/features/auth/slice';
 import { env } from './env';
 import type { Paged, Session } from './types';
@@ -19,6 +20,7 @@ const rawBase = fetchBaseQuery({
     return sp.toString();
   },
   prepareHeaders: (headers, { getState }) => {
+    headers.set('X-Client', WEB_CLIENT_HEADER);
     const token = (getState() as AuthState).auth.accessToken;
     if (token) headers.set('Authorization', `Bearer ${token}`);
     return headers;
@@ -37,20 +39,11 @@ const unwrap: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> = as
   return { ...res, data: body.meta ? { items: body.data, meta: body.meta } : body.data };
 };
 
-/** One refresh call shared by every request that got a 401 at the same time. */
-let refreshing: Promise<Session | null> | null = null;
-
-export function refreshSession(
-  api: Parameters<BaseQueryFn>[1],
-  extra: object,
-): Promise<Session | null> {
-  refreshing ??= (async () => {
-    const res = await unwrap({ url: '/auth/refresh', method: 'POST', body: {} }, api, extra);
-    return res.error ? null : (res.data as Session);
-  })().finally(() => {
-    refreshing = null;
+export function refreshSession(api: Parameters<BaseQueryFn>[1], _extra: object): Promise<Session | null> {
+  return refreshSessionOnce().then((session) => {
+    if (session) api.dispatch(sessionSet(session));
+    return session;
   });
-  return refreshing;
 }
 
 const isAuthCall = (args: string | FetchArgs) => {
@@ -67,7 +60,7 @@ const baseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> =
   api,
   extra,
 ) => {
-  if (refreshing && !isAuthCall(args)) await refreshing;
+  if (!isAuthCall(args)) await awaitRefreshInFlight();
   let res = await unwrap(args, api, extra);
   const hadToken = Boolean((api.getState() as AuthState).auth.accessToken);
   if (res.error?.status === 401 && hadToken && !isAuthCall(args)) {
@@ -83,18 +76,17 @@ const baseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> =
 };
 
 const baseQueryWithRetry = retry(baseQuery, {
-  maxRetries: 2,
-  retryCondition: (error, _args, { attempt }) => {
-    if (attempt > 2) return false;
-    const status = error.status;
-    return status === 'FETCH_ERROR' || status === 500 || status === 503;
-  },
+  maxRetries: 1,
 });
 
 /** Single RTK Query API. Features add endpoints with `api.injectEndpoints` in their own api.ts. */
 export const api = createApi({
   reducerPath: 'api',
   baseQuery: baseQueryWithRetry,
+  refetchOnFocus: false,
+  refetchOnReconnect: true,
+  keepUnusedDataFor: 120,
+  refetchOnMountOrArgChange: 60,
   tagTypes: [
     'Me',
     'Product',

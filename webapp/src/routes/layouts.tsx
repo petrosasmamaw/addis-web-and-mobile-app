@@ -18,15 +18,16 @@ import {
   Wrench,
   Zap,
 } from 'lucide-react';
-import { Suspense } from 'react';
+import { Suspense, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Outlet, ScrollRestoration, useSearchParams } from 'react-router';
 import { DashboardShell, type NavItem } from '@/components/layout/DashboardShell';
 import { MobileTabBar, PublicShell, type TabItem } from '@/components/layout/PublicShell';
 import { Skeleton } from '@/components/ui';
 import { AccountMenu } from '@/features/auth/AccountMenu';
+import { useAppDispatch } from '@/app/hooks';
 import { useAuth, useBootstrapSession } from '@/features/auth/hooks';
-import { useCategoriesQuery } from '@/features/catalog/api';
+import { prefetchHomeCatalog, useCategoriesQuery } from '@/features/catalog/api';
 import { BillingBanner, BillingLock, PAY_PATH, useBilling } from '@/features/billing/pages';
 import { StatusBanner } from '@/features/dashboard/common';
 import { SearchBox } from '@/features/search/SearchBox';
@@ -50,6 +51,11 @@ function Splash() {
 /** Root: waits for the session restore before rendering any route. */
 export function RootLayout() {
   const ready = useBootstrapSession();
+  const dispatch = useAppDispatch();
+  useEffect(() => {
+    if (!ready) return;
+    prefetchHomeCatalog(dispatch);
+  }, [dispatch, ready]);
   if (!ready) return <Splash />;
   return (
     <>

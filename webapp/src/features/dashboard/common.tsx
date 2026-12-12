@@ -76,8 +76,12 @@ export function useReviewStatus(): {
   reason: string | null;
   kind: 'shop' | 'electrician' | null;
 } {
-  useMeQuery(undefined, { refetchOnMountOrArgChange: 30, refetchOnFocus: true });
   const { user } = useAuth();
+  useMeQuery(undefined, {
+    skip: !user,
+    refetchOnMountOrArgChange: 180,
+    refetchOnFocus: false,
+  });
   const r = user?.shop ?? user?.electrician;
   return {
     status: r?.status ?? null,

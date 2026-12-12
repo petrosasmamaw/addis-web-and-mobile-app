@@ -9,6 +9,7 @@ import { checkDb } from './db/pool.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { notFound } from './middleware/notFound.js';
 import { apiLimiter } from './middleware/rateLimit.js';
+import { allowedBrowserOrigins } from './utils/corsOrigins.js';
 import { adminRouter } from './modules/admin/routes.js';
 import { authRouter } from './modules/auth/routes.js';
 import { categoriesRouter } from './modules/categories/routes.js';
@@ -41,23 +42,17 @@ export function createApp() {
         directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"], baseUri: ["'none'"], formAction: ["'none'"] },
       },
       crossOriginResourcePolicy: { policy: 'cross-origin' },
+      hsts: config.NODE_ENV === 'production' ? { maxAge: 31_536_000, includeSubDomains: true } : false,
+      referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
     }),
   );
-  const corsAllowList = new Set(config.CLIENT_URLS);
-  if (config.NODE_ENV === 'development') {
-    for (const o of [
-      'http://localhost:5173',
-      'http://127.0.0.1:5173',
-      'http://localhost:8080',
-      'http://127.0.0.1:8080',
-    ]) {
-      corsAllowList.add(o);
-    }
-  }
+  const corsAllowList = allowedBrowserOrigins();
   app.use(
     cors({
       origin: (origin, cb) => cb(null, !origin || corsAllowList.has(origin)),
       credentials: true,
+      methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'X-Client', 'X-Request-Id'],
     }),
   );
   app.use(express.json({ limit: '100kb' }));

@@ -12,7 +12,7 @@ export function FavoritesPage() {
   useDocumentMeta(t('favorites.title'));
   const [sp, setSp] = useSearchParams();
   const page = Math.max(1, Number(sp.get('page')) || 1);
-  const q = useFavoritesQuery(page, { refetchOnMountOrArgChange: true });
+  const q = useFavoritesQuery(page);
   return (
     <div className={cn(pageX, 'py-4 md:py-8')}>
       <h1 className="section-title text-h2 md:text-h1">{t('favorites.title')}</h1>

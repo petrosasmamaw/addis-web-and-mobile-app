@@ -9,7 +9,7 @@ export interface ElectricianFilters {
   page: number;
 }
 
-const electriciansApi = api.injectEndpoints({
+export const electriciansApi = api.injectEndpoints({
   endpoints: (b) => ({
     skills: b.query<Skill[], void>({
       query: () => '/skills',
@@ -18,7 +18,14 @@ const electriciansApi = api.injectEndpoints({
     }),
     electricians: b.query<Paged<ElectricianCard>, ElectricianFilters & { limit?: number }>({
       query: (f) => ({ url: '/electricians', params: cleanParams(f) }),
-      providesTags: ['Electrician'],
+      providesTags: (result) =>
+        result?.items
+          ? [
+              ...result.items.map((e) => ({ type: 'Electrician' as const, id: e.id })),
+              { type: 'Electrician' as const, id: 'LIST' },
+            ]
+          : [{ type: 'Electrician' as const, id: 'LIST' }],
+      keepUnusedDataFor: 180,
     }),
     electrician: b.query<ElectricianDetail, string>({ query: (id) => `/electricians/${id}` }),
   }),

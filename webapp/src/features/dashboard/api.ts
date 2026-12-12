@@ -57,15 +57,25 @@ const dashApi = api.injectEndpoints({
     }),
     createProduct: b.mutation<OwnProduct, ProductInput>({
       query: (body) => ({ url: '/shop/products', method: 'POST', body }),
-      invalidatesTags: ['OwnProduct', 'MyShop', 'Product'],
+      invalidatesTags: ['OwnProduct', 'MyShop', { type: 'Product', id: 'LIST' }],
     }),
     updateProduct: b.mutation<OwnProduct, { id: string; body: Partial<ProductInput> }>({
       query: ({ id, body }) => ({ url: `/shop/products/${id}`, method: 'PATCH', body }),
-      invalidatesTags: ['OwnProduct', 'MyShop', 'Product'],
+      invalidatesTags: (_r, _e, a) => [
+        'OwnProduct',
+        'MyShop',
+        { type: 'Product', id: a.id },
+        { type: 'Product', id: 'LIST' },
+      ],
     }),
     deleteProduct: b.mutation<unknown, string>({
       query: (id) => ({ url: `/shop/products/${id}`, method: 'DELETE' }),
-      invalidatesTags: ['OwnProduct', 'MyShop', 'Product'],
+      invalidatesTags: (_r, _e, id) => [
+        'OwnProduct',
+        'MyShop',
+        { type: 'Product', id },
+        { type: 'Product', id: 'LIST' },
+      ],
     }),
     reorderImages: b.mutation<unknown, { id: string; imageIds: string[]; coverId?: string }>({
       query: ({ id, ...body }) => ({

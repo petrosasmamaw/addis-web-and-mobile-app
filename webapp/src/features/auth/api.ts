@@ -28,6 +28,7 @@ const authApi = api.injectEndpoints({
       async onQueryStarted(_, { dispatch, queryFulfilled }) {
         const { data } = await queryFulfilled;
         dispatch(sessionSet(data));
+        dispatch(api.util.resetApiState());
       },
     }),
     logout: b.mutation<unknown, void>({
@@ -41,6 +42,7 @@ const authApi = api.injectEndpoints({
     me: b.query<User, void>({
       query: () => '/auth/me',
       providesTags: ['Me'],
+      keepUnusedDataFor: 180,
       async onQueryStarted(_, { dispatch, queryFulfilled }) {
         const { data } = await queryFulfilled;
         dispatch(userSet(data));

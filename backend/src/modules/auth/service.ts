@@ -3,6 +3,7 @@ import type pg from 'pg';
 import { config } from '../../config/env.js';
 import { pool, type Queryable } from '../../db/pool.js';
 import { tx } from '../../db/tx.js';
+import { bustAuthUserCache } from '../../middleware/auth.js';
 import type { Role } from '../../types/auth.js';
 import { AppError } from '../../utils/AppError.js';
 import { hashToken, newRefreshToken, refreshExpiry, signAccessToken } from '../../utils/tokens.js';
@@ -176,4 +177,5 @@ export async function changePassword(
     await users.setPasswordHash(db, userId, hash);
     await tokens.revokeAllForUser(db, userId, currentRefreshToken ? hashToken(currentRefreshToken) : undefined);
   });
+  bustAuthUserCache(userId);
 }

@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
 import { useAppDispatch, useAppSelector } from '@/app/hooks';
-import { env } from '@/lib/env';
 import type { Session } from '@/lib/types';
 import { loggedOut, sessionSet, SESSION_HINT_KEY } from './slice';
+import { refreshSessionOnce } from './sessionRefresh';
 
 export const useAuth = () => useAppSelector((s) => s.auth);
 
@@ -19,24 +19,7 @@ function hasSessionHint() {
 
 function restore(): Promise<Session | null> {
   if (!boot && !hasSessionHint()) boot = Promise.resolve(null);
-  boot ??= (async () => {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 15_000);
-    try {
-      const r = await fetch(`${env.apiUrl}/auth/refresh`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: '{}',
-        signal: ctrl.signal,
-      });
-      return r.ok ? ((await r.json()) as { data: Session }).data : null;
-    } catch {
-      return null;
-    } finally {
-      clearTimeout(timer);
-    }
-  })();
+  boot ??= refreshSessionOnce();
   return boot;
 }
 

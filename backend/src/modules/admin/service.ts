@@ -4,6 +4,7 @@ import type { Queryable } from '../../db/pool.js';
 import * as electricians from '../electricians/repository.js';
 import { pool } from '../../db/pool.js';
 import { tx } from '../../db/tx.js';
+import { bustAuthUserCache } from '../../middleware/auth.js';
 import type { ApprovalStatus } from '../../types/auth.js';
 import { AppError } from '../../utils/AppError.js';
 import { audit } from '../../utils/audit.js';
@@ -262,6 +263,7 @@ export async function setUserActive(id: string, isActive: boolean, actorId: stri
       entity: 'user',
       entityId: id,
     });
+    bustAuthUserCache(id);
     return toUserDto(user);
   });
 }
