@@ -480,6 +480,8 @@
     "deletePhoto": "Delete photo",
     "moveRight": "Move later",
     "addPhotos": "Add photos",
-    "uploading": "Uploading"
+    "uploading": "Uploading",
+    "badType": "Choose a JPEG, PNG, or WebP image.",
+    "picked": "{{n}} photo(s) added"
   }
 }

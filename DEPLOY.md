@@ -34,7 +34,7 @@ The free API sleeps after 15 minutes without visitors; the first request after t
 
 ## Changing names or addresses
 If you rename the API service or use your own domain:
-1. Update `CLIENT_URLS` (API) and `VITE_API_URL` (website) in Render.
+1. Update `CLIENT_URLS` (API on Render) and **`VITE_API_URL` on Vercel** to `https://addis-web-and-mobile-app.onrender.com/api/v1` (not `electro-market-api.onrender.com` — that host is dead and returns 404).
 2. Rebuild the APK with the new address:
    ```
    cd mobile

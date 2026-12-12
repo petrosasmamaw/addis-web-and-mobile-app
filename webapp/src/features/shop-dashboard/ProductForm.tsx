@@ -449,7 +449,13 @@ function filterImageFiles(
   toast: ReturnType<typeof useToast>,
   t: TFunction,
 ) {
-  const files = [...(list ?? [])].filter((f) => f.type.startsWith('image/'));
+  const files = [...(list ?? [])].filter(
+    (f) => f.type.startsWith('image/') || /\.(jpe?g|png|webp|gif)$/i.test(f.name),
+  );
+  if (list?.length && !files.length) {
+    toast(t('pf.badType'), 'danger');
+    return [];
+  }
   if (!files.length) return [] as File[];
   const tooBig = files.find((f) => f.size > MAX_MB * 1024 * 1024);
   if (tooBig) {
@@ -582,14 +588,16 @@ function PendingPhotoManager({
   const onFiles = (list: FileList | null) => {
     if (input.current) input.current.value = '';
     const picked = filterImageFiles(list, left, toast, t);
-    if (picked.length) onChange([...files, ...picked]);
+    if (picked.length) {
+      onChange([...files, ...picked]);
+      toast(t('pf.picked', { n: picked.length }), 'success');
+    }
   };
 
   const showBar = files.length === 0 && !uploading;
-
   return (
     <PhotoSection>
-      <fieldset className="min-w-0" disabled={disabled || uploading}>
+      <fieldset className="min-w-0">
         <legend className="text-label text-ink">{t('pf.photos')}</legend>
         <p className="mt-1 text-small text-muted">{t('pf.photosHint', { n: MAX_IMAGES, mb: MAX_MB })}</p>
         <p className="mt-1 text-small text-muted">{t('pf.photosPendingHint')}</p>
@@ -604,7 +612,7 @@ function PendingPhotoManager({
               label={t('pf.addPhotos')}
               progress={null}
               variant="bar"
-              disabled={disabled}
+              disabled={disabled || uploading}
               onClick={() => input.current?.click()}
             />
           </div>
@@ -633,22 +641,23 @@ function PendingPhotoManager({
                 <UploadAddButton
                   label={t('pf.addPhotos')}
                   progress={null}
-                  disabled={disabled}
+                  disabled={disabled || uploading}
                   onClick={() => input.current?.click()}
                 />
               </li>
             )}
           </ul>
         )}
-        <input
-          ref={input}
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          multiple
-          hidden
-          onChange={(e) => onFiles(e.target.files)}
-        />
       </fieldset>
+      <input
+        ref={input}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+        multiple
+        className="sr-only"
+        disabled={disabled || uploading}
+        onChange={(e) => onFiles(e.target.files)}
+      />
     </PhotoSection>
   );
 }
@@ -658,6 +667,7 @@ function ImageManager({ product }: { product: OwnProduct }) {
   const toast = useToast();
   const input = useRef<HTMLInputElement>(null);
   const [progress, setProgress] = useState<number | null>(null);
+  const [localPreview, setLocalPreview] = useState<{ id: string; url: string }[]>([]);
   const [drag, setDrag] = useState<number | null>(null);
   const [reorder] = useReorderImagesMutation();
   const [remove, removeState] = useDeleteImageMutation();
@@ -668,6 +678,11 @@ function ImageManager({ product }: { product: OwnProduct }) {
     if (input.current) input.current.value = '';
     const files = filterImageFiles(list, left, toast, t);
     if (!files.length) return;
+  const previewSlots = files.map((f) => ({
+      id: `local-${f.name}-${f.lastModified}`,
+      url: URL.createObjectURL(f),
+    }));
+    setLocalPreview(previewSlots);
     setProgress(0);
     try {
       await upload<OwnProduct>(
@@ -681,6 +696,8 @@ function ImageManager({ product }: { product: OwnProduct }) {
     } catch (e) {
       toast(errorMessage(e, t('pf.uploadFailed')), 'danger');
     } finally {
+      previewSlots.forEach((p) => URL.revokeObjectURL(p.url));
+      setLocalPreview([]);
       setProgress(null);
     }
   };
@@ -726,8 +743,19 @@ function ImageManager({ product }: { product: OwnProduct }) {
             />
           </div>
         )}
-        {(images.length > 0 || progress !== null) && (
+        {(images.length > 0 || localPreview.length > 0 || progress !== null) && (
         <ul className="mt-4 grid w-full grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+        {localPreview.map((p) => (
+          <li
+            key={p.id}
+            className="relative aspect-square overflow-hidden rounded-control bg-canvas opacity-90 ring-2 ring-volt/50"
+          >
+            <img src={p.url} alt="" className="size-full object-cover" />
+            <div className="absolute inset-0 flex items-center justify-center bg-ink/35 text-small font-medium text-white">
+              {t('pf.uploading')}…
+            </div>
+          </li>
+        ))}
         {images.map((img, i) => (
           <li
             key={img.id}
@@ -812,15 +840,16 @@ function ImageManager({ product }: { product: OwnProduct }) {
         )}
       </ul>
         )}
+    </fieldset>
       <input
         ref={input}
         type="file"
-        accept="image/jpeg,image/png,image/webp"
+        accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
         multiple
-        hidden
+        className="sr-only"
+        disabled={progress !== null}
         onChange={(e) => void onFiles(e.target.files)}
       />
-    </fieldset>
     </PhotoSection>
   );
 }

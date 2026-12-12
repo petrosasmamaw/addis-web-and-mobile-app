@@ -1,7 +1,7 @@
 import { store } from '@/app/store';
 import { sessionSet } from '@/features/auth/slice';
 import { refreshSessionOnce, WEB_CLIENT_HEADER } from '@/features/auth/sessionRefresh';
-import { env } from './env';
+import { env, resolveApiBaseUrl } from './env';
 
 export interface UploadError {
   status: number | 'FETCH_ERROR';
@@ -10,7 +10,7 @@ export interface UploadError {
 }
 
 function apiUrl(path: string) {
-  const base = env.apiUrl.replace(/\/$/, '');
+  const base = resolveApiBaseUrl(env.apiUrl);
   const p = path.startsWith('/') ? path : `/${path}`;
   return `${base}${p}`;
 }
