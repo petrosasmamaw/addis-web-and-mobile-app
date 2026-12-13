@@ -98,8 +98,24 @@ class Api {
 
   Future<T> get<T>(String path, T Function(dynamic) parse, {Map<String, dynamic>? query}) =>
       _run(() => dio.get(path, queryParameters: _clean(query)), parse);
-  Future<T> post<T>(String path, T Function(dynamic) parse, {Object? body}) =>
-      _run(() => dio.post(path, data: body), parse);
+  Future<T> post<T>(
+    String path,
+    T Function(dynamic) parse, {
+    Object? body,
+    Duration? sendTimeout,
+    Duration? receiveTimeout,
+    ProgressCallback? onSendProgress,
+  }) => _run(
+    () => dio.post(
+      path,
+      data: body,
+      onSendProgress: onSendProgress,
+      options: (sendTimeout != null || receiveTimeout != null)
+          ? Options(sendTimeout: sendTimeout, receiveTimeout: receiveTimeout)
+          : null,
+    ),
+    parse,
+  );
   Future<T> patch<T>(String path, T Function(dynamic) parse, {Object? body}) =>
       _run(() => dio.patch(path, data: body), parse);
   Future<T> put<T>(String path, T Function(dynamic) parse, {Object? body}) =>

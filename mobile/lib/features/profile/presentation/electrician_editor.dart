@@ -303,17 +303,39 @@ class _EditorState extends ConsumerState<ElectricianEditorScreen> {
 
   Future<void> _pick({required bool avatar}) async {
     final picker = ImagePicker();
-    if (avatar) {
-      final f = await picker.pickImage(source: ImageSource.gallery, imageQuality: 85, maxWidth: 1200);
-      if (f != null) await _run(() => _repo.uploadAvatar((path: f.path, name: f.name)), ok: 'Photo updated');
-    } else {
-      final files = await picker.pickMultiImage(imageQuality: 85, maxWidth: 2000, limit: 10);
-      if (files.isNotEmpty) {
+    try {
+      if (avatar) {
+        final f = await picker.pickImage(source: ImageSource.gallery, imageQuality: 85, maxWidth: 1200);
+        if (f == null) return;
+        final bytes = await f.readAsBytes();
+        if (bytes.isEmpty) return;
+        if (bytes.length > 5 * 1024 * 1024) {
+          if (mounted) showSnack(context, 'Image must be 5 MB or smaller.', error: true);
+          return;
+        }
         await _run(
-          () => _repo.uploadPortfolio([for (final f in files) (path: f.path, name: f.name)]),
-          ok: 'Photos added',
+          () => _repo.uploadAvatar((bytes: bytes, name: f.name.isEmpty ? 'avatar.jpg' : f.name)),
+          ok: 'Photo updated',
         );
+      } else {
+        final files = await picker.pickMultiImage(imageQuality: 85, maxWidth: 2000, limit: 10);
+        if (files.isEmpty) return;
+        final uploads = <UploadFile>[];
+        for (final (idx, f) in files.indexed) {
+          final bytes = await f.readAsBytes();
+          if (bytes.isEmpty) continue;
+          if (bytes.length > 5 * 1024 * 1024) {
+            if (mounted) showSnack(context, '${f.name.isEmpty ? 'Photo' : f.name} is larger than 5 MB.', error: true);
+            return;
+          }
+          uploads.add((bytes: bytes, name: f.name.isEmpty ? 'work_${idx + 1}.jpg' : f.name));
+        }
+        if (uploads.isNotEmpty) {
+          await _run(() => _repo.uploadPortfolio(uploads), ok: 'Photos added');
+        }
       }
+    } catch (e) {
+      if (mounted) showSnack(context, AppException.from(e).message, error: true);
     }
   }
 

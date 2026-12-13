@@ -28,5 +28,8 @@
   "statusRejected": "Your application was rejected: {reason}",
   "@statusRejected": { "placeholders": { "reason": { "type": "String" } } },
   "statusSuspended": "Your account is suspended: {reason}",
-  "@statusSuspended": { "placeholders": { "reason": { "type": "String" } } }
+  "@statusSuspended": { "placeholders": { "reason": { "type": "String" } } },
+  "adminWebOnlyTitle": "Admin account",
+  "adminWebOnlyBody": "Super admin tools are only available on the Electro Market website. You can browse the app here as a visitor.",
+  "adminWebOnlyBanner": "Super admin access is web-only. Open the website to manage the platform."
 }

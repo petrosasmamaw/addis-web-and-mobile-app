@@ -95,4 +95,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String statusSuspended(String reason) {
     return 'Your account is suspended: $reason';
   }
+
+  @override
+  String get adminWebOnlyTitle => 'Admin account';
+
+  @override
+  String get adminWebOnlyBody =>
+      'Super admin tools are only available on the Electro Market website. You can browse the app here as a visitor.';
+
+  @override
+  String get adminWebOnlyBanner =>
+      'Super admin access is web-only. Open the website to manage the platform.';
 }

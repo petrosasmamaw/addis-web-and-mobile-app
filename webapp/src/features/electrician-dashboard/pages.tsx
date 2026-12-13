@@ -383,10 +383,19 @@ function ProfileForm({ e }: { e: MyElectrician }) {
                   type="button"
                   disabled={portPct !== null}
                   onClick={() => portIn.current?.click()}
-                  className="flex aspect-square w-full flex-col items-center justify-center gap-1 rounded-control border border-dashed border-line text-small text-muted hover:border-ink hover:text-ink"
+                  className="flex aspect-square w-full flex-col items-center justify-center gap-1 rounded-control border border-dashed border-line text-small text-muted hover:border-ink hover:text-ink disabled:cursor-wait"
                 >
-                  <ImagePlus size={20} strokeWidth={1.75} />
-                  {portPct !== null ? `${portPct}%` : t('el.addPhotos', 'Add photos')}
+                  {portPct !== null ? (
+                    <>
+                      <Loader2 size={20} strokeWidth={1.75} className="animate-spin text-volt-ink" aria-hidden />
+                      <span>{portPct < 100 ? `${portPct}%` : t('pf.savingCloud', 'Saving…')}</span>
+                    </>
+                  ) : (
+                    <>
+                      <ImagePlus size={20} strokeWidth={1.75} />
+                      <span>{t('el.addPhotos', 'Add photos')}</span>
+                    </>
+                  )}
                 </button>
               </li>
             )}

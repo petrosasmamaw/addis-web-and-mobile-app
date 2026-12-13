@@ -481,6 +481,7 @@
     "moveRight": "Move later",
     "addPhotos": "Add photos",
     "uploading": "Uploading",
+    "savingCloud": "Saving images…",
     "badType": "Choose a JPEG, PNG, or WebP image.",
     "picked": "{{n}} photo(s) added"
   }

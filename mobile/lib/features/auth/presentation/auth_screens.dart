@@ -70,7 +70,9 @@ mixin _Submit<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     } catch (e) {
       final ex = AppException.from(e);
       setState(() {
-        formError = ex.message;
+        formError = ex.code == 'ADMIN_WEB_ONLY'
+            ? AppLocalizations.of(context).adminWebOnlyBody
+            : ex.message;
         fieldErrors = ex.fields;
       });
     } finally {

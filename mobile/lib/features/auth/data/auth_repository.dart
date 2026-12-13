@@ -43,6 +43,7 @@ class User {
 
   bool get isShop => role == 'shop';
   bool get isElectrician => role == 'electrician';
+  bool get isSuperAdmin => role == 'super_admin';
   bool get isProvider => isShop || isElectrician;
 
   factory User.fromJson(Map<String, dynamic> j) {

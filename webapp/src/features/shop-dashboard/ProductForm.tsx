@@ -140,6 +140,7 @@ function ProductForm({ product }: { product?: OwnProduct }) {
   const [banner, setBanner] = useState<string | null>(null);
   const [pendingPhotos, setPendingPhotos] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [imageUploading, setImageUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const { register, control, handleSubmit, setError, formState, reset } = useForm<Values>({
     resolver: zodResolver(schema),
@@ -147,7 +148,7 @@ function ProductForm({ product }: { product?: OwnProduct }) {
   });
   const specs = useFieldArray({ control, name: 'specs' });
   const fe = formState.errors;
-  const busy = formState.isSubmitting || uploading;
+  const busy = formState.isSubmitting || uploading || imageUploading;
 
   const catOptions = useMemo(
     () =>
@@ -193,7 +194,7 @@ function ProductForm({ product }: { product?: OwnProduct }) {
           } else {
             toast(t('pf.createdAddPhotos'), 'success');
           }
-          nav(`/dashboard/products/${p.id}/edit`, { replace: true });
+          nav('/dashboard/products', { replace: true });
         }
       } catch (e) {
         setBanner(
@@ -394,7 +395,7 @@ function ProductForm({ product }: { product?: OwnProduct }) {
       </div>
 
       {product ? (
-        <ImageManager product={product} />
+        <ImageManager product={product} onUploadingChange={setImageUploading} />
       ) : (
         <PendingPhotoManager
           files={pendingPhotos}
@@ -425,16 +426,26 @@ function ProductForm({ product }: { product?: OwnProduct }) {
               loading={busy}
               onClick={() => void save('draft')()}
             >
-              {t('pf.saveDraft')}
+              {uploading
+                ? uploadProgress !== null && uploadProgress < 100
+                  ? `${t('pf.uploading')}… ${uploadProgress}%`
+                  : t('pf.savingCloud', 'Saving images…')
+                : t('pf.saveDraft')}
             </Button>
           )}
           {publishFlow ? (
             <Button type="submit" loading={busy}>
-              {t('pf.publish')}
+              {uploading
+                ? uploadProgress !== null && uploadProgress < 100
+                  ? `${t('pf.uploading')}… ${uploadProgress}%`
+                  : t('pf.savingCloud', 'Saving images…')
+                : t('pf.publish')}
             </Button>
           ) : (
             <Button type="submit" loading={busy}>
-              {t('pf.save')}
+              {imageUploading
+                ? t('pf.uploading')
+                : t('pf.save')}
             </Button>
           )}
         </div>
@@ -443,16 +454,22 @@ function ProductForm({ product }: { product?: OwnProduct }) {
   );
 }
 
+const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
 function filterImageFiles(
-  list: FileList | null,
+  rawFiles: File[],
   max: number,
   toast: ReturnType<typeof useToast>,
   t: TFunction,
 ) {
-  const files = [...(list ?? [])].filter(
-    (f) => f.type.startsWith('image/') || /\.(jpe?g|png|webp|gif)$/i.test(f.name),
+  if (max <= 0) {
+    toast(t('pf.tooMany', { n: MAX_IMAGES }), 'danger');
+    return [] as File[];
+  }
+  const files = rawFiles.filter((f) =>
+    f.type ? ALLOWED_IMAGE_TYPES.has(f.type) : /\.(jpe?g|png|webp)$/i.test(f.name),
   );
-  if (list?.length && !files.length) {
+  if (rawFiles.length && !files.length) {
     toast(t('pf.badType'), 'danger');
     return [];
   }
@@ -469,48 +486,12 @@ function filterImageFiles(
   return files;
 }
 
-function UploadingStatus({
-  progress,
-  className,
-}: {
-  progress: number | null;
-  className?: string;
-}) {
-  const { t } = useTranslation();
-  return (
-    <div
-      className={cn(
-        'flex w-full flex-col items-center justify-center gap-3 rounded-control border border-dashed border-volt bg-volt-tint/25 px-4 py-8 text-small text-ink',
-        className,
-      )}
-      role="status"
-      aria-live="polite"
-    >
-      <Loader2 size={28} strokeWidth={1.75} className="animate-spin text-volt-ink" aria-hidden />
-      <p className="font-medium">
-        {t('pf.uploading')}
-        {progress !== null ? `… ${progress}%` : '…'}
-      </p>
-      {progress !== null && (
-        <div
-          className="h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-canvas"
-          role="progressbar"
-          aria-valuenow={progress}
-          aria-valuemin={0}
-          aria-valuemax={100}
-        >
-          <div className="h-full bg-volt transition-[width]" style={{ width: `${progress}%` }} />
-        </div>
-      )}
-    </div>
-  );
-}
-
 function UploadAddButton({
   label,
   progress,
   disabled,
   onClick,
+  onDropFiles,
   className,
   variant = 'tile',
 }: {
@@ -518,11 +499,14 @@ function UploadAddButton({
   progress: number | null;
   disabled?: boolean;
   onClick: () => void;
+  onDropFiles?: (files: File[]) => void;
   className?: string;
   variant?: 'tile' | 'bar';
 }) {
+  const { t } = useTranslation();
+  const [dragging, setDragging] = useState(false);
   const idle = progress === null && !disabled;
-  if (progress !== null) return <UploadingStatus progress={progress} className={className} />;
+  const busy = progress !== null;
 
   const icon = (
     <ImagePlus
@@ -536,18 +520,50 @@ function UploadAddButton({
     <button
       type="button"
       onClick={onClick}
-      disabled={disabled}
+      disabled={disabled || busy}
+      onDragOver={(e) => {
+        if (disabled || !onDropFiles) return;
+        e.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={(e) => {
+        if (disabled || !onDropFiles) return;
+        e.preventDefault();
+        setDragging(false);
+        const dropped = [...e.dataTransfer.files];
+        if (dropped.length) onDropFiles(dropped);
+      }}
       className={cn(
-        'rounded-control border border-dashed border-line bg-canvas text-small text-muted transition-colors hover:border-ink hover:text-ink',
+        'rounded-control border border-dashed border-line bg-canvas text-small text-muted transition-colors hover:border-ink hover:text-ink disabled:cursor-not-allowed disabled:opacity-60',
         variant === 'bar'
           ? 'flex min-h-[min(42vw,168px)] w-full flex-col items-center justify-center gap-2 px-4 py-8'
           : 'flex aspect-square w-full flex-col items-center justify-center gap-1.5',
         idle && 'animate-[upload-glow_2.2s_ease-in-out_infinite]',
+        dragging && 'border-volt-ink bg-volt-tint/40 text-ink',
         className,
       )}
+      role={busy ? 'status' : undefined}
+      aria-live={busy ? 'polite' : undefined}
     >
-      {icon}
-      <span>{label}</span>
+      {busy ? (
+        <>
+          <Loader2
+            size={variant === 'bar' ? 24 : 20}
+            strokeWidth={1.75}
+            className="animate-spin text-volt-ink"
+            aria-hidden
+          />
+          <span>
+            {progress < 100 ? `${progress}%` : t('pf.savingCloud', 'Saving images…')}
+          </span>
+        </>
+      ) : (
+        <>
+          {icon}
+          <span>{label}</span>
+        </>
+      )}
     </button>
   );
 }
@@ -555,7 +571,7 @@ function UploadAddButton({
 function PhotoSection({ children }: { children: ReactNode }) {
   return (
     <section className="mt-10 w-full border-t border-line pt-8">
-      <div className="w-full rounded-card border border-line bg-canvas/30 p-4 md:p-6">{children}</div>
+      <div className="w-full rounded-panel border border-line bg-canvas/30 p-4 md:p-6">{children}</div>
     </section>
   );
 }
@@ -576,22 +592,28 @@ function PendingPhotoManager({
   const { t } = useTranslation();
   const toast = useToast();
   const input = useRef<HTMLInputElement>(null);
-  const [previews, setPreviews] = useState<{ file: File; url: string }[]>([]);
+  const previews = useMemo(
+    () => files.map((file) => ({ file, url: URL.createObjectURL(file) })),
+    [files],
+  );
 
   useEffect(() => {
-    const next = files.map((file) => ({ file, url: URL.createObjectURL(file) }));
-    setPreviews(next);
-    return () => next.forEach((p) => URL.revokeObjectURL(p.url));
-  }, [files]);
+    return () => previews.forEach((p) => URL.revokeObjectURL(p.url));
+  }, [previews]);
 
   const left = MAX_IMAGES - files.length;
-  const onFiles = (list: FileList | null) => {
-    if (input.current) input.current.value = '';
-    const picked = filterImageFiles(list, left, toast, t);
+  const handlePicked = (raw: File[]) => {
+    const picked = filterImageFiles(raw, left, toast, t);
     if (picked.length) {
       onChange([...files, ...picked]);
       toast(t('pf.picked', { n: picked.length }), 'success');
     }
+  };
+  const onFiles = (list: FileList | null) => {
+    // Snapshot live FileList before resetting input.value (resetting first empties FileList in Chromium).
+    const raw = [...(list ?? [])];
+    if (input.current) input.current.value = '';
+    handlePicked(raw);
   };
 
   const showBar = files.length === 0 && !uploading;
@@ -601,47 +623,55 @@ function PendingPhotoManager({
         <legend className="text-label text-ink">{t('pf.photos')}</legend>
         <p className="mt-1 text-small text-muted">{t('pf.photosHint', { n: MAX_IMAGES, mb: MAX_MB })}</p>
         <p className="mt-1 text-small text-muted">{t('pf.photosPendingHint')}</p>
-        {uploading && progress !== null && (
-          <div className="mt-4">
-            <UploadingStatus progress={progress} />
-          </div>
-        )}
         {showBar && (
           <div className="mt-4">
             <UploadAddButton
               label={t('pf.addPhotos')}
-              progress={null}
+              progress={uploading ? progress : null}
               variant="bar"
               disabled={disabled || uploading}
+              onDropFiles={handlePicked}
               onClick={() => input.current?.click()}
             />
           </div>
         )}
         {previews.length > 0 && (
           <ul className="mt-4 grid w-full grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
-            {previews.map(({ file, url }) => (
+            {previews.map(({ file, url }, idx) => (
               <li
-                key={`${file.name}-${file.size}-${file.lastModified}`}
+                key={`${file.name}-${file.size}-${file.lastModified}-${idx}`}
                 className="relative aspect-square overflow-hidden rounded-control bg-canvas ring-2 ring-volt/30"
               >
                 <img src={url} alt="" className="size-full object-cover" />
-                <button
-                  type="button"
-                  aria-label={t('pf.deletePhoto')}
-                  className="absolute top-1.5 right-1.5 rounded-full bg-ink/75 p-1 text-white"
-                  disabled={disabled || uploading}
-                  onClick={() => onChange(files.filter((f) => f !== file))}
-                >
-                  <X size={14} />
-                </button>
+                {uploading ? (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-ink/50 text-small font-medium text-white">
+                    <Loader2 size={20} className="animate-spin" aria-hidden />
+                    <span>
+                      {progress !== null && progress < 100
+                        ? `${progress}%`
+                        : t('pf.savingCloud', 'Saving…')}
+                    </span>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    aria-label={t('pf.deletePhoto')}
+                    className="absolute top-1.5 right-1.5 rounded-full bg-ink/75 p-1 text-white"
+                    disabled={disabled}
+                    onClick={() => onChange(files.filter((_, j) => j !== idx))}
+                  >
+                    <X size={14} />
+                  </button>
+                )}
               </li>
             ))}
-            {left > 0 && !uploading && (
+            {left > 0 && (
               <li>
                 <UploadAddButton
                   label={t('pf.addPhotos')}
-                  progress={null}
+                  progress={uploading ? progress : null}
                   disabled={disabled || uploading}
+                  onDropFiles={handlePicked}
                   onClick={() => input.current?.click()}
                 />
               </li>
@@ -662,7 +692,13 @@ function PendingPhotoManager({
   );
 }
 
-function ImageManager({ product }: { product: OwnProduct }) {
+function ImageManager({
+  product,
+  onUploadingChange,
+}: {
+  product: OwnProduct;
+  onUploadingChange?: (busy: boolean) => void;
+}) {
   const { t } = useTranslation();
   const toast = useToast();
   const input = useRef<HTMLInputElement>(null);
@@ -674,16 +710,16 @@ function ImageManager({ product }: { product: OwnProduct }) {
   const images = product.images; // server order: cover first, then position
   const left = MAX_IMAGES - images.length;
 
-  const onFiles = async (list: FileList | null) => {
-    if (input.current) input.current.value = '';
-    const files = filterImageFiles(list, left, toast, t);
+  const handlePicked = async (raw: File[]) => {
+    const files = filterImageFiles(raw, left, toast, t);
     if (!files.length) return;
-  const previewSlots = files.map((f) => ({
-      id: `local-${f.name}-${f.lastModified}`,
+    const previewSlots = files.map((f, idx) => ({
+      id: `local-${idx}-${f.name}-${f.size}-${f.lastModified}`,
       url: URL.createObjectURL(f),
     }));
     setLocalPreview(previewSlots);
     setProgress(0);
+    onUploadingChange?.(true);
     try {
       await upload<OwnProduct>(
         `/shop/products/${product.id}/images`,
@@ -699,7 +735,14 @@ function ImageManager({ product }: { product: OwnProduct }) {
       previewSlots.forEach((p) => URL.revokeObjectURL(p.url));
       setLocalPreview([]);
       setProgress(null);
+      onUploadingChange?.(false);
     }
+  };
+  const onFiles = (list: FileList | null) => {
+    // Snapshot live FileList before resetting input.value (resetting first empties FileList in Chromium).
+    const raw = [...(list ?? [])];
+    if (input.current) input.current.value = '';
+    void handlePicked(raw);
   };
 
   const persist = async (list: ProductImage[], coverId?: string) => {
@@ -714,7 +757,7 @@ function ImageManager({ product }: { product: OwnProduct }) {
     }
   };
   const move = (from: number, to: number) => {
-    if (to < 0 || to >= images.length || from === to) return;
+    if (progress !== null || to < 0 || to >= images.length || from === to) return;
     const next = [...images];
     const [m] = next.splice(from, 1);
     next.splice(to, 0, m!);
@@ -722,28 +765,25 @@ function ImageManager({ product }: { product: OwnProduct }) {
   };
 
   const showBar = images.length === 0 && progress === null;
+  const uploading = progress !== null;
 
   return (
     <PhotoSection>
       <fieldset className="min-w-0">
         <legend className="text-label text-ink">{t('pf.photos')}</legend>
         <p className="mt-1 text-small text-muted">{t('pf.photosHint', { n: MAX_IMAGES, mb: MAX_MB })}</p>
-        {progress !== null && (
-          <div className="mt-4">
-            <UploadingStatus progress={progress} />
-          </div>
-        )}
         {showBar && left > 0 && (
           <div className="mt-4">
             <UploadAddButton
               label={t('pf.addPhotos')}
-              progress={null}
+              progress={uploading ? progress : null}
               variant="bar"
+              onDropFiles={(dropped) => void handlePicked(dropped)}
               onClick={() => input.current?.click()}
             />
           </div>
         )}
-        {(images.length > 0 || localPreview.length > 0 || progress !== null) && (
+        {(images.length > 0 || localPreview.length > 0 || uploading) && (
         <ul className="mt-4 grid w-full grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
         {localPreview.map((p) => (
           <li
@@ -751,19 +791,24 @@ function ImageManager({ product }: { product: OwnProduct }) {
             className="relative aspect-square overflow-hidden rounded-control bg-canvas opacity-90 ring-2 ring-volt/50"
           >
             <img src={p.url} alt="" className="size-full object-cover" />
-            <div className="absolute inset-0 flex items-center justify-center bg-ink/35 text-small font-medium text-white">
-              {t('pf.uploading')}…
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-ink/50 text-small font-medium text-white">
+              <Loader2 size={20} className="animate-spin" aria-hidden />
+              <span>
+                {progress !== null && progress < 100
+                  ? `${progress}%`
+                  : t('pf.savingCloud', 'Saving…')}
+              </span>
             </div>
           </li>
         ))}
         {images.map((img, i) => (
           <li
             key={img.id}
-            draggable
-            onDragStart={() => setDrag(i)}
+            draggable={!uploading}
+            onDragStart={() => !uploading && setDrag(i)}
             onDragOver={(e) => e.preventDefault()}
             onDrop={() => {
-              if (drag !== null) move(drag, i);
+              if (!uploading && drag !== null) move(drag, i);
               setDrag(null);
             }}
             className={cn(
@@ -783,7 +828,7 @@ function ImageManager({ product }: { product: OwnProduct }) {
                 type="button"
                 aria-label={t('pf.moveLeft')}
                 className="rounded p-1 text-white disabled:opacity-30"
-                disabled={i === 0}
+                disabled={uploading || i === 0}
                 onClick={() => move(i, i - 1)}
               >
                 <ArrowLeft size={14} />
@@ -792,7 +837,8 @@ function ImageManager({ product }: { product: OwnProduct }) {
                 <button
                   type="button"
                   aria-label={t('pf.makeCover')}
-                  className="rounded p-1 text-white"
+                  className="rounded p-1 text-white disabled:opacity-30"
+                  disabled={uploading}
                   onClick={() =>
                     void persist([img, ...images.filter((x) => x.id !== img.id)], img.id)
                   }
@@ -802,9 +848,9 @@ function ImageManager({ product }: { product: OwnProduct }) {
               )}
               <button
                 type="button"
-                disabled={removeState.isLoading && removeState.originalArgs?.imageId === img.id}
+                disabled={uploading || (removeState.isLoading && removeState.originalArgs?.imageId === img.id)}
                 aria-label={t('pf.deletePhoto')}
-                className="rounded p-1 text-white"
+                className="rounded p-1 text-white disabled:opacity-30"
                 onClick={() =>
                   void remove({ id: product.id, imageId: img.id })
                     .unwrap()
@@ -821,7 +867,7 @@ function ImageManager({ product }: { product: OwnProduct }) {
                 type="button"
                 aria-label={t('pf.moveRight')}
                 className="rounded p-1 text-white disabled:opacity-30"
-                disabled={i === images.length - 1}
+                disabled={uploading || i === images.length - 1}
                 onClick={() => move(i, i + 1)}
               >
                 <ArrowRight size={14} />
@@ -829,11 +875,12 @@ function ImageManager({ product }: { product: OwnProduct }) {
             </div>
           </li>
         ))}
-        {left > 0 && progress === null && (
+        {left > 0 && (
           <li>
             <UploadAddButton
               label={t('pf.addPhotos')}
-              progress={null}
+              progress={uploading ? progress : null}
+              onDropFiles={(dropped) => void handlePicked(dropped)}
               onClick={() => input.current?.click()}
             />
           </li>
@@ -847,8 +894,8 @@ function ImageManager({ product }: { product: OwnProduct }) {
         accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
         multiple
         className="sr-only"
-        disabled={progress !== null}
-        onChange={(e) => void onFiles(e.target.files)}
+        disabled={uploading}
+        onChange={(e) => onFiles(e.target.files)}
       />
     </PhotoSection>
   );

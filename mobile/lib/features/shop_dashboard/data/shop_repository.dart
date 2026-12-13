@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -122,11 +124,13 @@ class MyElectrician {
   );
 }
 
-/// Files picked on device, sent as multipart.
-typedef UploadFile = ({String path, String name});
+/// Files picked on device or web, sent as multipart bytes.
+typedef UploadFile = ({Uint8List bytes, String name});
 
-Future<FormData> _form(String field, List<UploadFile> files) async => FormData.fromMap({
-  field: [for (final f in files) await MultipartFile.fromFile(f.path, filename: f.name)],
+const _uploadTimeout = Duration(seconds: 120);
+
+FormData _form(String field, List<UploadFile> files) => FormData.fromMap({
+  field: [for (final f in files) MultipartFile.fromBytes(f.bytes, filename: f.name)],
 });
 
 class ShopRepository {
@@ -145,8 +149,18 @@ class ShopRepository {
       _api.patch('/shop/products/$id', (d) => OwnProduct.fromJson(_m(d)), body: body);
   Future<void> delete(String id) => _api.delete('/shop/products/$id', (_) {});
 
-  Future<void> uploadImages(String id, List<UploadFile> files) async =>
-      _api.post('/shop/products/$id/images', (_) {}, body: await _form('images', files));
+  Future<void> uploadImages(
+    String id,
+    List<UploadFile> files, {
+    void Function(int sent, int total)? onProgress,
+  }) => _api.post(
+    '/shop/products/$id/images',
+    (_) {},
+    body: _form('images', files),
+    sendTimeout: _uploadTimeout,
+    receiveTimeout: _uploadTimeout,
+    onSendProgress: onProgress,
+  );
   Future<void> orderImages(String id, List<String> ids, String coverId) =>
       _api.patch('/shop/products/$id/images/order', (_) {}, body: {'imageIds': ids, 'coverId': coverId});
   Future<void> deleteImage(String id, String imageId) => _api.delete('/shop/products/$id/images/$imageId', (_) {});
@@ -154,13 +168,28 @@ class ShopRepository {
   Future<MyElectrician> electrician() => _api.get('/electrician/me', (d) => MyElectrician.fromJson(_m(d)));
   Future<MyElectrician> updateElectrician(Map<String, dynamic> body) =>
       _api.patch('/electrician/me', (d) => MyElectrician.fromJson(_m(d)), body: body);
-  Future<void> uploadAvatar(UploadFile f) async => _api.post(
+  Future<void> uploadAvatar(
+    UploadFile f, {
+    void Function(int sent, int total)? onProgress,
+  }) => _api.post(
     '/electrician/me/avatar',
     (_) {},
-    body: FormData.fromMap({'image': await MultipartFile.fromFile(f.path, filename: f.name)}),
+    body: FormData.fromMap({'image': MultipartFile.fromBytes(f.bytes, filename: f.name)}),
+    sendTimeout: _uploadTimeout,
+    receiveTimeout: _uploadTimeout,
+    onSendProgress: onProgress,
   );
-  Future<void> uploadPortfolio(List<UploadFile> files) async =>
-      _api.post('/electrician/me/portfolio', (_) {}, body: await _form('images', files));
+  Future<void> uploadPortfolio(
+    List<UploadFile> files, {
+    void Function(int sent, int total)? onProgress,
+  }) => _api.post(
+    '/electrician/me/portfolio',
+    (_) {},
+    body: _form('images', files),
+    sendTimeout: _uploadTimeout,
+    receiveTimeout: _uploadTimeout,
+    onSendProgress: onProgress,
+  );
   Future<void> deletePortfolio(String publicId) =>
       _api.delete('/electrician/me/portfolio/${Uri.encodeComponent(publicId.split('/').last)}', (_) {});
 }

@@ -15,7 +15,12 @@ class SessionNotifier extends AsyncNotifier<User?> {
     ref.read(sessionExpiredProvider).listener = () => state = const AsyncData(null);
     if (!_repo.hasSession) return null;
     try {
-      return await _repo.me();
+      final user = await _repo.me();
+      if (user.isSuperAdmin) {
+        await _repo.logout();
+        return null;
+      }
+      return user;
     } on AppException catch (e) {
       // Offline at launch: keep the tokens, continue as guest until next refresh.
       if (e.isUnauthenticated) await ref.read(tokenStoreProvider).clear();
@@ -23,14 +28,33 @@ class SessionNotifier extends AsyncNotifier<User?> {
     }
   }
 
-  Future<void> login(String phone, String password) async => state = AsyncData(await _repo.login(phone, password));
+  static const _adminWebOnly = AppException(
+    'ADMIN_WEB_ONLY',
+    'Super admin tools are only available on the Electro Market website.',
+  );
+
+  Future<void> login(String phone, String password) async {
+    final user = await _repo.login(phone, password);
+    if (user.isSuperAdmin) {
+      await _repo.logout();
+      state = const AsyncData(null);
+      throw _adminWebOnly;
+    }
+    state = AsyncData(user);
+  }
 
   Future<void> register(String role, Map<String, dynamic> fields) async =>
       state = AsyncData(await _repo.register(role, fields));
 
   Future<void> refresh() async {
     try {
-      state = AsyncData(await _repo.me());
+      final user = await _repo.me();
+      if (user.isSuperAdmin) {
+        await _repo.logout();
+        state = const AsyncData(null);
+        return;
+      }
+      state = AsyncData(user);
     } catch (_) {}
   }
 

@@ -178,6 +178,38 @@ class ElectricianTile extends StatelessWidget {
   );
 }
 
+/// Super admin signed in on mobile (management is web-only).
+class AdminWebOnlyBanner extends StatelessWidget {
+  const AdminWebOnlyBanner({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 0),
+      decoration: BoxDecoration(
+        color: AppColors.voltTint,
+        borderRadius: BorderRadius.circular(AppSpacing.radius),
+        border: Border.all(color: AppColors.volt.withValues(alpha: 0.35)),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.md),
+      child: Row(
+        children: [
+          const Icon(Icons.computer_outlined, color: AppColors.voltInk, size: 22),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              l.adminWebOnlyBanner,
+              style: const TextStyle(color: AppColors.voltInk, fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Pending / rejected / suspended banner for shop and electrician accounts.
 class StatusBanner extends StatelessWidget {
   const StatusBanner(this.user, {super.key});

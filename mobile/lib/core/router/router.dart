@@ -26,6 +26,7 @@ String? authRedirect({required bool loading, required String? role, required Uri
   if (loading) return path == '/splash' ? null : '/splash';
   if (path == '/splash') return '/';
   final provider = role == 'shop' || role == 'electrician';
+  if (role == 'super_admin' && path.startsWith('/dashboard')) return '/';
   final needsAuth =
       path == '/saved' || path.startsWith('/dashboard') || path == '/account/edit' || path == '/account/password';
   if (role == null && needsAuth) return Uri(path: '/login', queryParameters: {'next': uri.toString()}).toString();

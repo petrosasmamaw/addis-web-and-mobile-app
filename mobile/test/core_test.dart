@@ -209,6 +209,7 @@ void main() {
       expect(authRedirect(loading: false, role: 'customer', uri: u('/dashboard')), '/');
       expect(authRedirect(loading: false, role: 'electrician', uri: u('/dashboard/products/new')), '/dashboard');
       expect(authRedirect(loading: false, role: 'shop', uri: u('/dashboard/products/new')), isNull);
+      expect(authRedirect(loading: false, role: 'super_admin', uri: u('/dashboard')), '/');
     });
   });
 }

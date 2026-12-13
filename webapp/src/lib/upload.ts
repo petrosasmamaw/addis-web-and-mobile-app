@@ -1,6 +1,10 @@
 import { store } from '@/app/store';
-import { sessionSet } from '@/features/auth/slice';
-import { refreshSessionOnce, WEB_CLIENT_HEADER } from '@/features/auth/sessionRefresh';
+import { loggedOut, sessionSet } from '@/features/auth/slice';
+import {
+  awaitRefreshInFlight,
+  refreshSessionOnce,
+  WEB_CLIENT_HEADER,
+} from '@/features/auth/sessionRefresh';
 import { env, resolveApiBaseUrl } from './env';
 
 export interface UploadError {
@@ -30,11 +34,12 @@ function xhrUpload<T>(
     const xhr = new XMLHttpRequest();
     xhr.open('POST', apiUrl(path));
     xhr.withCredentials = true;
+    xhr.timeout = 120_000;
     xhr.setRequestHeader('X-Client', WEB_CLIENT_HEADER);
     const token = getToken();
     if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
     xhr.upload.onprogress = (e) =>
-      e.lengthComputable && onProgress?.(Math.round((e.loaded / e.total) * 100));
+      e.lengthComputable && e.total > 0 && onProgress?.(Math.min(100, Math.round((e.loaded / e.total) * 100)));
     xhr.onload = () => {
       let body: unknown = null;
       try {
@@ -54,13 +59,17 @@ function xhrUpload<T>(
       reject({ status: xhr.status, data: body } satisfies UploadError);
     };
     xhr.onerror = () => reject({ status: 'FETCH_ERROR', error: 'Network error' } satisfies UploadError);
+    xhr.ontimeout = () =>
+      reject({ status: 'FETCH_ERROR', error: 'Upload timed out' } satisfies UploadError);
+    xhr.onabort = () =>
+      reject({ status: 'FETCH_ERROR', error: 'Upload cancelled' } satisfies UploadError);
     xhr.send(fd);
   });
 }
 
 /**
  * Multipart upload with progress (fetch has no upload progress). Resolves to the unwrapped `data`.
- * Retries once after refresh on 401, same as RTK base query.
+ * Waits for any in-flight refresh and retries once after refresh on 401, same as RTK base query.
  */
 export async function uploadFiles<T>(
   path: string,
@@ -70,11 +79,13 @@ export async function uploadFiles<T>(
   onProgress?: (pct: number) => void,
   fields?: Record<string, string>,
 ): Promise<T> {
+  await awaitRefreshInFlight();
   try {
     return await xhrUpload<T>(path, field, files, getToken, onProgress, fields);
   } catch (err) {
     const e = err as UploadError;
-    if (e.status === 401 && getToken()) {
+    if (e.status === 401) {
+      const hadToken = Boolean(getToken());
       const session = await refreshSessionOnce();
       if (session) {
         store.dispatch(sessionSet(session));
@@ -87,6 +98,7 @@ export async function uploadFiles<T>(
           fields,
         );
       }
+      if (hadToken) store.dispatch(loggedOut());
     }
     throw err;
   }

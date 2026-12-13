@@ -255,6 +255,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your account is suspended: {reason}'**
   String statusSuspended(String reason);
+
+  /// No description provided for @adminWebOnlyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Admin account'**
+  String get adminWebOnlyTitle;
+
+  /// No description provided for @adminWebOnlyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Super admin tools are only available on the Electro Market website. You can browse the app here as a visitor.'**
+  String get adminWebOnlyBody;
+
+  /// No description provided for @adminWebOnlyBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Super admin access is web-only. Open the website to manage the platform.'**
+  String get adminWebOnlyBanner;
 }
 
 class _AppLocalizationsDelegate

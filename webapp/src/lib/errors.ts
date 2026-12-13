@@ -10,8 +10,11 @@ export function errorMessage(
   fallback = 'Something went wrong. Please try again.',
 ): string {
   if (!err || typeof err !== 'object') return fallback;
-  const e = err as { status?: unknown; data?: Envelope };
-  if (e.status === 'FETCH_ERROR') return 'Cannot reach the server. Check your connection.';
+  const e = err as { status?: unknown; data?: Envelope; error?: string };
+  if (e.status === 'FETCH_ERROR') {
+    if (e.error === 'Upload timed out' || e.error === 'Upload cancelled') return e.error;
+    return 'Cannot reach the server. Check your connection.';
+  }
   return e.data?.error?.message ?? fallback;
 }
 

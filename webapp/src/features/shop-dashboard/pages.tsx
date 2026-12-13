@@ -1,4 +1,4 @@
-import { Camera, MoreHorizontal, Package, Plus, Search } from 'lucide-react';
+import { Camera, Loader2, MoreHorizontal, Package, Plus, Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -453,14 +453,16 @@ function ImagePick({
   wide?: boolean;
   busy?: number | null;
 }) {
+  const { t } = useTranslation();
   const ref = useRef<HTMLInputElement>(null);
   return (
     <div>
       <p className="mb-1.5 text-label text-ink">{label}</p>
       <button
         type="button"
+        disabled={busy != null}
         onClick={() => ref.current?.click()}
-        className={`relative flex items-center justify-center overflow-hidden rounded-control border border-dashed border-line bg-canvas text-muted hover:border-ink ${wide ? 'aspect-[3/1] w-full' : 'size-28'}`}
+        className={`relative flex items-center justify-center overflow-hidden rounded-control border border-dashed border-line bg-canvas text-muted hover:border-ink disabled:cursor-wait ${wide ? 'aspect-[3/1] w-full' : 'size-28'}`}
       >
         {src ? (
           <img
@@ -473,8 +475,9 @@ function ImagePick({
         )}
         <span className="sr-only">{label}</span>
         {busy != null && (
-          <span className="absolute inset-0 flex items-center justify-center bg-surface/80 text-small tabular text-ink">
-            {busy}%
+          <span className="absolute inset-0 flex items-center justify-center gap-1.5 bg-surface/85 text-small font-medium tabular text-ink">
+            <Loader2 size={16} className="animate-spin text-volt-ink" aria-hidden />
+            {busy < 100 ? `${busy}%` : t('pf.savingCloud', 'Saving…')}
           </span>
         )}
       </button>

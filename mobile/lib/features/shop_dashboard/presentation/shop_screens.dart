@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -21,6 +19,7 @@ import '../data/shop_repository.dart';
 import '../../../core/widgets/loading.dart';
 
 const maxImages = 8;
+const _maxImageBytes = 5 * 1024 * 1024;
 
 /// Dashboard tab: shop or electrician overview by role.
 class DashboardScreen extends ConsumerWidget {
@@ -220,8 +219,9 @@ class _ShopDashboardState extends ConsumerState<ShopDashboard> {
 }
 
 class ProductFormScreen extends ConsumerStatefulWidget {
-  const ProductFormScreen({super.key, this.id});
+  const ProductFormScreen({super.key, this.id, this.onPickImages});
   final String? id;
+  final Future<List<XFile>> Function(int room)? onPickImages;
   @override
   ConsumerState<ProductFormScreen> createState() => _ProductFormState();
 }
@@ -239,10 +239,12 @@ class _ProductFormState extends ConsumerState<ProductFormScreen> with SingleTick
   bool _publish = true;
   List<ProductImage> _images = [];
   final List<UploadFile> _pending = [];
+  List<UploadFile> _staging = [];
   String? _id;
   bool _loading = false;
   bool _busy = false;
   bool _photoUploading = false;
+  double? _uploadProgress;
   Object? _loadError;
   Map<String, String> _fieldErrors = {};
 
@@ -328,8 +330,20 @@ class _ProductFormState extends ConsumerState<ProductFormScreen> with SingleTick
         await _repo.update(_id!, body);
       }
       if (_pending.isNotEmpty) {
-        if (mounted) setState(() => _photoUploading = true);
-        await _repo.uploadImages(_id!, List.of(_pending));
+        if (mounted) {
+          setState(() {
+            _photoUploading = true;
+            _uploadProgress = 0;
+          });
+        }
+        await _repo.uploadImages(
+          _id!,
+          List.of(_pending),
+          onProgress: (sent, total) {
+            if (!mounted || total <= 0) return;
+            setState(() => _uploadProgress = (sent / total).clamp(0.0, 1.0));
+          },
+        );
         _pending.clear();
         _images = (await _repo.product(_id!)).images;
       }
@@ -347,6 +361,7 @@ class _ProductFormState extends ConsumerState<ProductFormScreen> with SingleTick
         setState(() {
           _busy = false;
           _photoUploading = false;
+          _uploadProgress = null;
         });
       }
     }
@@ -355,18 +370,63 @@ class _ProductFormState extends ConsumerState<ProductFormScreen> with SingleTick
   Future<void> _pick() async {
     final room = maxImages - _images.length - _pending.length;
     if (room <= 0) return showSnack(context, 'Up to $maxImages photos', error: true);
-    final files = await ImagePicker().pickMultiImage(imageQuality: 85, maxWidth: 2000, limit: room);
+    List<XFile> files;
+    try {
+      if (widget.onPickImages != null) {
+        files = await widget.onPickImages!(room);
+      } else {
+        final picker = ImagePicker();
+        if (room == 1) {
+          final one = await picker.pickImage(source: ImageSource.gallery, imageQuality: 85, maxWidth: 2000);
+          files = one == null ? const [] : [one];
+        } else {
+          files = await picker.pickMultiImage(imageQuality: 85, maxWidth: 2000, limit: room);
+        }
+      }
+    } catch (e) {
+      if (mounted) showSnack(context, AppException.from(e).message, error: true);
+      return;
+    }
     if (files.isEmpty) return;
-    final picked = [for (final f in files.take(room)) (path: f.path, name: f.name)];
-    if (_id == null) return setState(() => _pending.addAll(picked));
+
+    final picked = <UploadFile>[];
+    for (final (idx, f) in files.take(room).indexed) {
+      final bytes = await f.readAsBytes();
+      if (bytes.isEmpty) continue;
+      if (bytes.length > _maxImageBytes) {
+        if (mounted) showSnack(context, '${f.name.isEmpty ? 'Photo' : f.name} is larger than 5 MB.', error: true);
+        return;
+      }
+      final name = f.name.trim().isEmpty ? 'photo_${idx + 1}.jpg' : f.name;
+      picked.add((bytes: bytes, name: name));
+    }
+    if (picked.isEmpty) return;
+    if (_id == null) {
+      setState(() => _pending.addAll(picked));
+      if (mounted) showSnack(context, '${picked.length} photo(s) added');
+      return;
+    }
+
     setState(() {
       _busy = true;
       _photoUploading = true;
+      _uploadProgress = 0;
+      _staging = picked;
     });
     try {
-      await _repo.uploadImages(_id!, picked);
+      await _repo.uploadImages(
+        _id!,
+        picked,
+        onProgress: (sent, total) {
+          if (!mounted || total <= 0) return;
+          setState(() => _uploadProgress = (sent / total).clamp(0.0, 1.0));
+        },
+      );
       final refreshed = await _repo.product(_id!);
-      if (mounted) setState(() => _images = refreshed.images);
+      if (mounted) {
+        setState(() => _images = refreshed.images);
+        showSnack(context, 'Photos uploaded');
+      }
     } catch (e) {
       if (mounted) showSnack(context, AppException.from(e).message, error: true);
     } finally {
@@ -374,6 +434,8 @@ class _ProductFormState extends ConsumerState<ProductFormScreen> with SingleTick
         setState(() {
           _busy = false;
           _photoUploading = false;
+          _uploadProgress = null;
+          _staging = [];
         });
       }
     }
@@ -444,20 +506,133 @@ class _ProductFormState extends ConsumerState<ProductFormScreen> with SingleTick
         ),
       );
 
+  bool get _uploadFinishing => _uploadProgress != null && _uploadProgress! >= 1.0;
+
+  String get _uploadLabel {
+    final pct = ((_uploadProgress ?? 0) * 100).round();
+    return _uploadFinishing ? 'Saving photos…' : '$pct%';
+  }
+
+  Widget _uploadOverlay() => DecoratedBox(
+        decoration: BoxDecoration(
+          color: AppColors.ink.withValues(alpha: 0.52),
+          borderRadius: BorderRadius.circular(AppSpacing.radius),
+        ),
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                _uploadLabel,
+                style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
+              ),
+            ],
+          ),
+        ),
+      );
+
+  Widget _photoThumb({required Widget image, bool showRemove = false, VoidCallback? onRemove}) =>
+      SizedBox.square(
+        dimension: 96,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            ClipRRect(borderRadius: BorderRadius.circular(AppSpacing.radius), child: image),
+            if (_photoUploading) _uploadOverlay(),
+            if (!_photoUploading && showRemove && onRemove != null)
+              Positioned(
+                right: 0,
+                top: 0,
+                child: IconButton(
+                  tooltip: 'Remove',
+                  onPressed: _busy ? null : onRemove,
+                  icon: const Icon(Icons.close, color: Colors.white, size: 20),
+                ),
+              ),
+          ],
+        ),
+      );
+
+  int get _photoRoom => maxImages - _images.length - _pending.length - _staging.length;
+
+  Widget _addPhotoTile() {
+    if (_photoRoom <= 0) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: InkWell(
+        onTap: _busy || _photoUploading ? null : _pick,
+        borderRadius: BorderRadius.circular(AppSpacing.radius),
+        child: Container(
+          width: 96,
+          height: 96,
+          decoration: BoxDecoration(
+            color: AppColors.canvas,
+            borderRadius: BorderRadius.circular(AppSpacing.radius),
+            border: Border.all(color: AppColors.line, width: 1.5),
+          ),
+          child: _photoUploading
+              ? Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(strokeWidth: 2.2, color: AppColors.voltInk),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(_uploadLabel, style: AppText.small),
+                  ],
+                )
+              : const Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.add_photo_alternate_outlined, color: AppColors.voltInk, size: 26),
+                    SizedBox(height: 4),
+                    Text('Add', style: AppText.small),
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+
   Widget _photoUploadingBanner() => Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl, horizontal: AppSpacing.lg),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppSpacing.radius),
-          border: Border.all(color: AppColors.volt.withValues(alpha: 0.5)),
-          color: AppColors.voltTint.withValues(alpha: 0.35),
+          border: Border.all(color: AppColors.volt.withValues(alpha: 0.6)),
+          color: AppColors.voltTint.withValues(alpha: 0.45),
         ),
-        child: const Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+        child: Column(
           children: [
-            SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)),
-            SizedBox(width: AppSpacing.md),
-            Text('Uploading…', style: AppText.label),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.2)),
+                const SizedBox(width: AppSpacing.md),
+                Text(
+                  _uploadFinishing ? 'Saving photos…' : 'Uploading photos… $_uploadLabel',
+                  style: AppText.label,
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(99),
+              child: LinearProgressIndicator(
+                minHeight: 5,
+                value: _uploadFinishing ? null : _uploadProgress,
+                color: AppColors.voltInk,
+                backgroundColor: AppColors.surface,
+              ),
+            ),
           ],
         ),
       );
@@ -502,12 +677,16 @@ class _ProductFormState extends ConsumerState<ProductFormScreen> with SingleTick
           ),
         ),
     ];
-    final hasAny = _images.isNotEmpty || _pending.isNotEmpty;
+    final hasAny = _images.isNotEmpty || _pending.isNotEmpty || _staging.isNotEmpty;
+    final showEmptyPick = _images.isEmpty && _pending.isEmpty && _staging.isEmpty;
+    final showThumbStrip = hasAny || (_photoUploading && _staging.isNotEmpty);
+    final showStripBanner =
+        _photoUploading && _pending.isEmpty && _staging.isEmpty && _images.isEmpty;
     return SectionCard(
       title: 'Photos',
       icon: Icons.photo_library_outlined,
       subtitle: 'Long-press and drag to reorder. The star marks the cover.',
-      trailing: hasAny
+      trailing: hasAny && !_photoUploading
           ? ScaleTransition(
               scale: Tween<double>(begin: 1, end: 1.04).animate(
                 CurvedAnimation(parent: _photoPulse, curve: Curves.easeInOut),
@@ -523,9 +702,9 @@ class _ProductFormState extends ConsumerState<ProductFormScreen> with SingleTick
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (_photoUploading) _photoUploadingBanner(),
-          if (_photoUploading) const SizedBox(height: AppSpacing.sm),
-          if (_images.isEmpty && _pending.isEmpty && !_photoUploading)
+          if (showStripBanner) _photoUploadingBanner(),
+          if (showStripBanner) const SizedBox(height: AppSpacing.sm),
+          if (showEmptyPick && !_photoUploading)
             ScaleTransition(
               scale: Tween<double>(begin: 1, end: 1.03).animate(
                 CurvedAnimation(parent: _photoPulse, curve: Curves.easeInOut),
@@ -552,6 +731,7 @@ class _ProductFormState extends ConsumerState<ProductFormScreen> with SingleTick
                 ),
               ),
             ),
+          if (showEmptyPick && _photoUploading) _photoUploadingBanner(),
           if (_images.isNotEmpty)
             SizedBox(
               height: 96,
@@ -559,6 +739,7 @@ class _ProductFormState extends ConsumerState<ProductFormScreen> with SingleTick
                 scrollDirection: Axis.horizontal,
                 buildDefaultDragHandles: false,
                 onReorderItem: (from, to) {
+                  if (_photoUploading) return;
                   final next = List.of(_images);
                   final item = next.removeAt(from);
                   next.insert(to, item);
@@ -570,43 +751,46 @@ class _ProductFormState extends ConsumerState<ProductFormScreen> with SingleTick
                 ],
               ),
             ),
-          if (_pending.isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.sm),
-            SizedBox(
-              height: 96,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: [
-                  for (final f in _pending)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: SizedBox.square(
-                        dimension: 96,
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(AppSpacing.radius),
-                              child: Image.file(File(f.path), fit: BoxFit.cover),
-                            ),
-                            Positioned(
-                              right: 0,
-                              top: 0,
-                              child: IconButton(
-                                tooltip: 'Remove',
-                                onPressed: _busy ? null : () => setState(() => _pending.remove(f)),
-                                icon: const Icon(Icons.close, color: Colors.white, size: 20),
-                              ),
-                            ),
-                          ],
+          if (showThumbStrip && (_pending.isNotEmpty || _staging.isNotEmpty || (_images.isNotEmpty && _photoRoom > 0)))
+            Padding(
+              padding: EdgeInsets.only(top: _images.isNotEmpty ? AppSpacing.sm : 0),
+              child: SizedBox(
+                height: 96,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  children: [
+                    for (final f in _staging)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: _photoThumb(
+                          image: Image.memory(f.bytes, fit: BoxFit.cover),
+                          showRemove: false,
                         ),
                       ),
-                    ),
-                ],
+                    for (final f in _pending)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: _photoThumb(
+                          image: Image.memory(f.bytes, fit: BoxFit.cover),
+                          showRemove: true,
+                          onRemove: () => setState(() => _pending.remove(f)),
+                        ),
+                      ),
+                    if (_images.isEmpty) _addPhotoTile(),
+                  ],
+                ),
               ),
             ),
-            const Text('Photos upload when you save or publish.', style: AppText.small),
-          ],
+          if (_images.isNotEmpty && _photoRoom > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.sm),
+              child: SizedBox(height: 96, child: ListView(scrollDirection: Axis.horizontal, children: [_addPhotoTile()])),
+            ),
+          if (_pending.isNotEmpty && _id == null)
+            const Padding(
+              padding: EdgeInsets.only(top: AppSpacing.sm),
+              child: Text('Photos upload when you save or publish.', style: AppText.small),
+            ),
         ],
       ),
     );
@@ -767,8 +951,24 @@ class _ProductFormState extends ConsumerState<ProductFormScreen> with SingleTick
         child: FilledButton.icon(
           key: const Key('pf-save'),
           onPressed: _busy || _loading ? null : _save,
-          icon: const Icon(Icons.check_rounded),
-          label: BusyLabel(busy: _busy, child: const Text('Save product')),
+          icon: _busy ? const SizedBox.shrink() : const Icon(Icons.check_rounded),
+          label: _photoUploading
+              ? Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white),
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      _uploadProgress != null && _uploadProgress! < 1.0
+                          ? 'Uploading photos… ${(_uploadProgress! * 100).round()}%'
+                          : 'Saving photos…',
+                    ),
+                  ],
+                )
+              : BusyLabel(busy: _busy, child: const Text('Save product')),
         ),
       ),
     );

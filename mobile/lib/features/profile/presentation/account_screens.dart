@@ -60,13 +60,18 @@ class AccountScreen extends ConsumerWidget {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  StatusPill(user.role == 'customer' ? 'customer' : (user.account?.status ?? user.role)),
+                  StatusPill(
+                    user.isSuperAdmin
+                        ? 'super_admin'
+                        : (user.role == 'customer' ? 'customer' : (user.account?.status ?? user.role)),
+                  ),
                   if ((user.city ?? '').isNotEmpty) HeroChip(Icons.place_outlined, user.city!),
                   if ((user.telegramUsername ?? '').isNotEmpty)
                     HeroChip(Icons.send_outlined, '@${user.telegramUsername}'),
                 ],
               ),
             ),
+            if (user.isSuperAdmin) const AdminWebOnlyBanner(),
             StatusBanner(user),
             if (user.isProvider) ...[
               const SectionHeader('Your business'),
